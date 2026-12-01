@@ -1,0 +1,111 @@
+/* Thẻ run + banner của Flow: bám biến theme của BB, không màu cứng. */
+.hagi-flow__card {
+  margin: 8px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 12px;
+}
+.hagi-flow__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.hagi-flow__name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hagi-flow__status { color: var(--muted-foreground); flex-shrink: 0; }
+.hagi-flow__status[data-status="failed"] { color: var(--destructive); }
+.hagi-flow__status[data-status="waiting-human"] { color: var(--primary); }
+.hagi-flow__head .hagi-flow__btn { margin-left: auto; }
+.hagi-flow__muted { color: var(--muted-foreground); font-size: 12px; }
+.hagi-flow__truncate { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.hagi-flow__view { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.hagi-flow__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 220px; /* run lặp nhiều lượt không đẩy chat ra khỏi màn hình */
+  overflow: auto;
+}
+.hagi-flow__step { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; }
+.hagi-flow__mark { width: 1em; text-align: center; color: var(--muted-foreground); }
+.hagi-flow__step[data-status="done"] .hagi-flow__mark { color: var(--foreground); }
+.hagi-flow__step[data-status="running"] .hagi-flow__mark,
+.hagi-flow__step[data-status="waiting"] .hagi-flow__mark { color: var(--primary); }
+.hagi-flow__step[data-status="failed"] .hagi-flow__mark,
+.hagi-flow__step-error { color: var(--destructive); }
+.hagi-flow__step[data-status="skipped"] { color: var(--muted-foreground); }
+.hagi-flow__step-error { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+.hagi-flow__question {
+  padding: 8px;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+}
+.hagi-flow__eyebrow {
+  margin: 0 0 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.hagi-flow__question-text { max-height: 12rem; overflow: auto; font-size: 13px; }
+.hagi-flow__answer { display: flex; gap: 6px; margin-top: 6px; }
+.hagi-flow__input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+}
+.hagi-flow__btn {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.hagi-flow__btn--primary { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.hagi-flow__btn:disabled { opacity: 0.5; cursor: default; }
+.hagi-flow__error { margin: 0; padding: 4px 8px; border-radius: 6px; color: var(--destructive); font-size: 12px; }
+
+/* min-width/max-width giữ banner không đẩy nút gửi ra khỏi ô soạn. */
+.hagi-flow__banner {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--muted);
+  font-size: 12px;
+}
+.hagi-flow__banner[data-waiting] { border-color: var(--primary); }
+.hagi-flow__banner-row + .hagi-flow__banner-row { border-top: 1px solid var(--border); }
+.hagi-flow__banner-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hagi-flow__chevron { flex-shrink: 0; opacity: 0.6; }
+.hagi-flow__banner-body { padding: 0 10px 10px; background: var(--card); border-top: 1px solid var(--border); }
