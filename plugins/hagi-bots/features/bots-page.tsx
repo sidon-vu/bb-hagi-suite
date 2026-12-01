@@ -9,8 +9,10 @@ import { BotAvatar, StatusChip, StatusDot } from "./bot-avatar";
 import { parseSubPath } from "./routes";
 import { ImportLegacyButton } from "./import-dialog";
 import { BotEditor } from "./bot-editor";
+import { useT } from "./use-t";
 function BotCard({ bot, index }: { bot: MockBot; index: number }) {
   const navigate = useBbNavigate();
+  const t = useT();
   return (
     <motion.button
       type="button"
@@ -29,7 +31,7 @@ function BotCard({ bot, index }: { bot: MockBot; index: number }) {
       </span>
       <StatusChip status={botStatus(bot)} detail={bot.lastActivity} />
       <span className="hagi-bot-card__counts">
-        {bot.threads.length} hội thoại · {bot.projects.length} project · {bot.turns} lượt chạy
+        {bot.threads.length} {t("hội thoại", "conversations")} · {bot.projects.length} project · {bot.turns} {t("lượt chạy", "runs")}
       </span>
     </motion.button>
   );
@@ -38,6 +40,7 @@ function BotCard({ bot, index }: { bot: MockBot; index: number }) {
 // Feed gom episodes của mọi bot, mới nhất trên đầu (mốc "DD/MM" đầu mỗi dòng).
 function ActivityFeed({ bots }: { bots: MockBot[] }) {
   const navigate = useBbNavigate();
+  const t = useT();
   const day = (text: string) => {
     const match = text.match(/^(\d{2})\/(\d{2})/);
     return match ? Number(match[2]) * 100 + Number(match[1]) : 0;
@@ -48,7 +51,7 @@ function ActivityFeed({ bots }: { bots: MockBot[] }) {
   if (!items.length) return null;
   return (
     <div>
-      <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 4 }}>Hoạt động gần đây</div>
+      <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 4 }}>{t("Hoạt động gần đây", "Recent activity")}</div>
       <div className="hagi-feed">
         {items.map(({ bot, text }, index) => (
           <motion.button
@@ -73,6 +76,7 @@ function ActivityFeed({ bots }: { bots: MockBot[] }) {
 
 function ThreadRows({ bot, activeThreadId, live }: { bot: MockBot; activeThreadId: string | null; live: boolean }) {
   const navigate = useBbNavigate();
+  const t = useT();
   const openThread = (threadId: string) =>
     live ? navigate.toThread(threadId) : navigate.toPluginPanel("bots", { subPath: `bots/${bot.id}/threads/${threadId}` });
   return (
@@ -105,7 +109,7 @@ function ThreadRows({ bot, activeThreadId, live }: { bot: MockBot; activeThreadI
           ))}
         </div>
       ))}
-      {bot.threads.length === 0 ? <p style={{ color: "var(--muted-foreground)", fontSize: 12 }}>Chưa có hội thoại nào.</p> : null}
+      {bot.threads.length === 0 ? <p style={{ color: "var(--muted-foreground)", fontSize: 12 }}>{t("Chưa có hội thoại nào.", "No conversations yet.")}</p> : null}
     </div>
   );
 }
@@ -117,6 +121,7 @@ function BotDetail({ bot, threadId, live, userMd }: { bot: MockBot; threadId: st
   }, [threadId]);
   const activeTab = tab;
   const navigate = useBbNavigate();
+  const t = useT();
   const rpc = useRpc<typeof rpcContract>();
   const [picking, setPicking] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -124,7 +129,7 @@ function BotDetail({ bot, threadId, live, userMd }: { bot: MockBot; threadId: st
   const compose = async (projectId: string | undefined) => {
     setPicking(false);
     setCreateError(null);
-    if (!projectId) { setCreateError("Bot chưa gắn project nào"); return; }
+    if (!projectId) { setCreateError(t("Bot chưa gắn project nào", "The bot has no project yet")); return; }
     try {
       await rpc.call("hb_compose_expect", { botId: bot.id, projectId });
       navigate.toCompose({ projectId, focusPrompt: true });
@@ -139,13 +144,13 @@ function BotDetail({ bot, threadId, live, userMd }: { bot: MockBot; threadId: st
         <div className="hagi-bots-detail__meta">
           <h1>{bot.name}</h1>
           <p>
-            {bot.role} · {bot.createdAt} · {bot.turns} lượt chạy
+            {bot.role} · {bot.createdAt} · {bot.turns} {t("lượt chạy", "runs")}
           </p>
           <StatusChip status={botStatus(bot)} detail={bot.lastActivity} />
         </div>
         {live ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
-            <button type="button" className="hagi-bots-btn" onClick={() => (bot.projects.length > 1 ? setPicking(!picking) : void compose(bot.projects[0]?.id))}>＋ Hội thoại mới</button>
+            <button type="button" className="hagi-bots-btn" onClick={() => (bot.projects.length > 1 ? setPicking(!picking) : void compose(bot.projects[0]?.id))}>{t("＋ Hội thoại mới", "＋ New conversation")}</button>
             {picking ? bot.projects.map((p) => (
               <button key={p.id} type="button" className="hagi-bots-btn" onClick={() => void compose(p.id)}>{p.name}</button>
             )) : null}
@@ -155,20 +160,20 @@ function BotDetail({ bot, threadId, live, userMd }: { bot: MockBot; threadId: st
           <button
             type="button"
             className="hagi-bots-btn"
-            onClick={() => addMockThread(bot.id, `Hội thoại mới ${new Date().toLocaleTimeString()}`)}
+            onClick={() => addMockThread(bot.id, `${t("Hội thoại mới", "New conversation")} ${new Date().toLocaleTimeString()}`)}
           >
-            ＋ Hội thoại mới
+            {t("＋ Hội thoại mới", "＋ New conversation")}
           </button>
         )}
         <button type="button" className="hagi-bots-btn hagi-bots-btn--primary" onClick={() => openEditor({ kind: "edit", botId: bot.id })}>
-          Sửa bot
+          {t("Sửa bot", "Edit bot")}
         </button>
       </div>
-      {threadId ? <p className="hagi-bots-note">Đang chọn thread: {threadId}</p> : null}
+      {threadId ? <p className="hagi-bots-note">{t("Đang chọn thread", "Selected thread")}: {threadId}</p> : null}
       <div className="hagi-bots-tabs" role="tablist">
         {(
           [
-            ["threads", `Hội thoại · ${bot.threads.length}`],
+            ["threads", `${t("Hội thoại", "Conversations")} · ${bot.threads.length}`],
             ["context", "Instructions"],
             ["projects", `Projects · ${bot.projects.length}`],
           ] as const
@@ -184,25 +189,25 @@ function BotDetail({ bot, threadId, live, userMd }: { bot: MockBot; threadId: st
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div>
             <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 4 }}>SOUL.md</div>
-            <pre className="hagi-bots-pre" style={{ margin: 0 }}>{bot.soul || "(trống)"}</pre>
+            <pre className="hagi-bots-pre" style={{ margin: 0 }}>{bot.soul || t("(trống)", "(empty)")}</pre>
           </div>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 4 }}>MEMORY.md · {bot.memory.length}/3000 ký tự</div>
-            <pre className="hagi-bots-pre" style={{ margin: 0 }}>{bot.memory || "(trống)"}</pre>
-            <div className="hagi-memory-bar" role="meter" aria-label="Độ đầy MEMORY" aria-valuenow={bot.memory.length} aria-valuemax={3000}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 4 }}>MEMORY.md · {bot.memory.length}/3000 {t("ký tự", "chars")}</div>
+            <pre className="hagi-bots-pre" style={{ margin: 0 }}>{bot.memory || t("(trống)", "(empty)")}</pre>
+            <div className="hagi-memory-bar" role="meter" aria-label={t("Độ đầy MEMORY", "MEMORY fill")} aria-valuenow={bot.memory.length} aria-valuemax={3000}>
               <span style={{ width: `${Math.min(100, (bot.memory.length / 3000) * 100)}%` }} data-warn={bot.memory.length > 2400 || undefined} />
             </div>
           </div>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 4 }}>PLAYBOOK.md · kinh nghiệm bot tự tích luỹ</div>
-            <pre className="hagi-bots-pre" style={{ margin: 0 }}>{bot.playbook || "(trống)"}</pre>
+            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 4 }}>PLAYBOOK.md · {t("kinh nghiệm bot tự tích luỹ", "what the bot has learned")}</div>
+            <pre className="hagi-bots-pre" style={{ margin: 0 }}>{bot.playbook || t("(trống)", "(empty)")}</pre>
           </div>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 4 }}>USER.md · dùng chung cho mọi bot</div>
-            <pre className="hagi-bots-pre" style={{ margin: 0 }}>{userMd || "(trống)"}</pre>
+            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 4 }}>USER.md · {t("dùng chung cho mọi bot", "shared by every bot")}</div>
+            <pre className="hagi-bots-pre" style={{ margin: 0 }}>{userMd || t("(trống)", "(empty)")}</pre>
           </div>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 4 }}>Ghi chép gần đây (episodes)</div>
+            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 4 }}>{t("Ghi chép gần đây (episodes)", "Recent notes (episodes)")}</div>
             {bot.episodes.length ? (
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "var(--muted-foreground)" }}>
                 {bot.episodes.map((episode, index) => (
@@ -210,12 +215,12 @@ function BotDetail({ bot, threadId, live, userMd }: { bot: MockBot; threadId: st
                 ))}
               </ul>
             ) : (
-              <p style={{ margin: 0, fontSize: 12, color: "var(--muted-foreground)" }}>Chưa có — bản thật ghi 1-2 dòng sau mỗi thread xong việc.</p>
+              <p style={{ margin: 0, fontSize: 12, color: "var(--muted-foreground)" }}>{t("Chưa có — bản thật ghi 1-2 dòng sau mỗi thread xong việc.", "None yet — the real version writes 1-2 lines after each finished thread.")}</p>
             )}
-            <p className="hagi-bots-note" style={{ marginTop: 6 }}>Job nền "dreaming" sẽ gom episodes → cô đọng vào MEMORY.md (bản thật).</p>
+            <p className="hagi-bots-note" style={{ marginTop: 6 }}>{t('Job nền "dreaming" sẽ gom episodes → cô đọng vào MEMORY.md (bản thật).', 'A background "dreaming" job will fold episodes into MEMORY.md (real version).')}</p>
           </div>
           <details>
-            <summary style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", cursor: "pointer" }}>Guidance cố định (read-only)</summary>
+            <summary style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)", cursor: "pointer" }}>{t("Guidance cố định (read-only)", "Fixed guidance (read-only)")}</summary>
             <pre className="hagi-bots-pre" style={{ margin: "6px 0 0" }}>{MOCK_GUIDANCE}</pre>
           </details>
         </div>
@@ -228,7 +233,7 @@ function BotDetail({ bot, threadId, live, userMd }: { bot: MockBot; threadId: st
               <span style={{ color: "var(--muted-foreground)", fontSize: 10, textTransform: "uppercase" }}>{project.role}</span>
             </div>
           ))}
-          {bot.projects.length === 0 ? <p style={{ color: "var(--muted-foreground)", fontSize: 12 }}>Chưa liên kết project nào.</p> : null}
+          {bot.projects.length === 0 ? <p style={{ color: "var(--muted-foreground)", fontSize: 12 }}>{t("Chưa liên kết project nào.", "No linked projects.")}</p> : null}
         </div>
       ) : null}
       </motion.div>
@@ -238,6 +243,7 @@ function BotDetail({ bot, threadId, live, userMd }: { bot: MockBot; threadId: st
 
 // Dải tổng quan: số bot, số hội thoại, đang làm, đang chờ — nhìn một cái biết tình hình đội.
 function OverviewStrip({ bots }: { bots: MockBot[] }) {
+  const t = useT();
   let threads = 0;
   let working = 0;
   let waiting = 0;
@@ -251,9 +257,9 @@ function OverviewStrip({ bots }: { bots: MockBot[] }) {
   }
   const stats = [
     { label: "Bot", value: bots.length },
-    { label: "Hội thoại", value: threads },
-    { label: "Đang làm", value: working },
-    { label: "Chờ input", value: waiting, warn: waiting > 0 },
+    { label: t("Hội thoại", "Conversations"), value: threads },
+    { label: t("Đang làm", "Working"), value: working },
+    { label: t("Chờ input", "Waiting for input"), value: waiting, warn: waiting > 0 },
   ];
   return (
     <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
@@ -269,6 +275,7 @@ function OverviewStrip({ bots }: { bots: MockBot[] }) {
 
 // Thẻ USER.md dùng chung cho mọi bot (hồ sơ người dùng — ý tưởng Hermes/OpenClaw).
 function UserMdCard({ userMd, onSave }: { userMd: string; onSave: (next: string) => void }) {
+  const t = useT();
   const [draft, setDraft] = useState(userMd);
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
@@ -276,7 +283,7 @@ function UserMdCard({ userMd, onSave }: { userMd: string; onSave: (next: string)
   }, [userMd, dirty]);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)" }}>USER.md · hồ sơ của bạn, dùng chung cho mọi bot</div>
+      <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted-foreground)" }}>USER.md · {t("hồ sơ của bạn, dùng chung cho mọi bot", "your profile, shared by every bot")}</div>
       <textarea
         rows={3}
         value={draft}
@@ -296,7 +303,7 @@ function UserMdCard({ userMd, onSave }: { userMd: string; onSave: (next: string)
               setDirty(false);
             }}
           >
-            Lưu USER.md
+            {t("Lưu USER.md", "Save USER.md")}
           </button>
         </div>
       ) : null}
@@ -313,13 +320,17 @@ export function BotsPage({ subPath }: PluginNavPanelProps) {
   const current = parseSubPath(subPath);
   const navigate = useBbNavigate();
   const rpc = useRpc<typeof rpcContract>();
+  const t = useT();
 
-  if (isLoading) return <div className="hagi-bots-page">Đang tải…</div>;
+  if (isLoading) return <div className="hagi-bots-page">{t("Đang tải…", "Loading…")}</div>;
   if (values?.botsPanel !== true) {
     return (
       <div className="hagi-bots-page">
         <p className="hagi-bots-note">
-          Tính năng “Trang Bots” đang tắt. Bật trong phần cài đặt plugin Hagi — Bots để xem bản vỏ UI (dữ liệu giả).
+          {t(
+            "Tính năng “Trang Bots” đang tắt. Bật trong phần cài đặt plugin Hagi — Bots để xem bản vỏ UI (dữ liệu giả).",
+            "The “Bots page” feature is off. Turn it on in the Hagi — Bots plugin settings to see the UI shell (mock data).",
+          )}
         </p>
       </div>
     );
@@ -334,11 +345,11 @@ export function BotsPage({ subPath }: PluginNavPanelProps) {
           {data.live ? (
             <>
               <ImportLegacyButton />
-              {data.loading ? <p className="hagi-bots-note">Đang tải dữ liệu bot thật…</p> : null}
-              {data.error ? <p className="hagi-bots-note hagi-bots-note--error">Lỗi backend: {data.error}</p> : null}
+              {data.loading ? <p className="hagi-bots-note">{t("Đang tải dữ liệu bot thật…", "Loading real bot data…")}</p> : null}
+              {data.error ? <p className="hagi-bots-note hagi-bots-note--error">{t("Lỗi backend", "Backend error")}: {data.error}</p> : null}
             </>
           ) : (
-            <p className="hagi-bots-note">Bản vỏ UI — dữ liệu giả trong bộ nhớ. Bật "Backend bots (thật)" để dùng dữ liệu nhập từ Bots Sidebar.</p>
+            <p className="hagi-bots-note">{t('Bản vỏ UI — dữ liệu giả trong bộ nhớ. Bật "Backend bots (thật)" để dùng dữ liệu nhập từ Bots Sidebar.', 'UI shell — mock data in memory. Turn on "Bots backend (real)" to use data imported from Bots Sidebar.')}</p>
           )}
           <OverviewStrip bots={bots} />
           <div className="hagi-bots-grid">
@@ -346,7 +357,7 @@ export function BotsPage({ subPath }: PluginNavPanelProps) {
               <BotCard key={entry.id} bot={entry} index={index} />
             ))}
             <button type="button" className="hagi-bot-card hagi-bot-card--add" onClick={() => openEditor({ kind: "create" })}>
-              ＋ Bot mới
+              {t("＋ Bot mới", "＋ New bot")}
             </button>
           </div>
           <UserMdCard
@@ -362,9 +373,9 @@ export function BotsPage({ subPath }: PluginNavPanelProps) {
         <BotDetail bot={bot} threadId={current.threadId} live={data.live} userMd={data.userMd} />
       ) : (
         <div>
-          <p className="hagi-bots-note">Không thấy bot này (có thể vừa bị xoá trong phiên giả).</p>
+          <p className="hagi-bots-note">{t("Không thấy bot này (có thể vừa bị xoá trong phiên giả).", "Bot not found (it may have just been deleted in the mock session).")}</p>
           <button type="button" className="hagi-bots-btn" onClick={() => navigate.toPluginPanel("bots", { subPath: "", replace: true })}>
-            ← Về danh sách
+            {t("← Về danh sách", "← Back to list")}
           </button>
         </div>
       )}

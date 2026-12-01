@@ -10,8 +10,11 @@
  * Deliberately not `export`: that is what the JSON export is for. This is the
  * short form — the shape of the graph, not every default value.
  */
+// hagi-work: mỗi hàm nhận `lang`. Lệnh `bb hagi-flow` (người đọc) truyền tiếng đã chọn; tool cho agent để mặc định "en".
 import { groupedLibrary, templatePattern } from "./templates";
+import { groupLabel, localizeGraph, ownGraphsLabel } from "./templates-vi";
 import { elapsedLabel } from "./activity";
+import { pick, type Lang } from "../../../i18n";
 import {
   fanOutKey,
   handoffKey,
@@ -35,14 +38,15 @@ export function describeCost(run: {
   endedAt: number | null;
   inputTokens: number | null;
   outputTokens: number | null;
-}): string {
+}, lang: Lang = "en"): string {
   const parts: string[] = [];
+  const min = pick(lang, { vi: "phút", en: "min" });
   if (run.startedAt !== null && run.endedAt !== null) {
     const seconds = Math.max(0, Math.round((run.endedAt - run.startedAt) / 1000));
     parts.push(
       seconds < 60
         ? `${seconds} s`
-        : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`,
+        : `${Math.floor(seconds / 60)} ${min} ${String(seconds % 60).padStart(2, "0")} s`,
     );
   }
   const tokens = (run.inputTokens ?? 0) + (run.outputTokens ?? 0);
@@ -75,16 +79,20 @@ export function describeAttempt(
     activity?: string | null;
   },
   now: number,
+  lang: Lang = "en",
 ): string {
   const running = attempt.status === "running";
   const live =
     running && attempt.startedAt !== null
-      ? [`running ${elapsedLabel(attempt.startedAt, now)}`, attempt.activity ?? ""]
+      ? [
+          `${pick(lang, { vi: "đang chạy", en: "running" })} ${elapsedLabel(attempt.startedAt, now)}`,
+          attempt.activity ?? "",
+        ]
           .filter((part) => part !== "")
           .join(" · ")
-      : describeCost(attempt);
+      : describeCost(attempt, lang);
   return [
-    `  ${attempt.status.padEnd(8)} ${attempt.nodeId} (attempt ${attempt.attempt})`,
+    `  ${attempt.status.padEnd(8)} ${attempt.nodeId} (${pick(lang, { vi: "lần", en: "attempt" })} ${attempt.attempt})`,
     live,
     attempt.childThreadId ? `→ ${attempt.childThreadId}` : "",
   ]
@@ -99,6 +107,7 @@ export function describeAttempt(
  */
 export function runTotal(
   runs: ReadonlyArray<{ inputTokens: number | null; outputTokens: number | null }>,
+  lang: Lang = "en",
 ): string {
   const measured = runs.filter(
     (run) => run.inputTokens !== null || run.outputTokens !== null,
@@ -109,12 +118,12 @@ export function runTotal(
     0,
   );
   const missing = runs.length - measured.length;
-  return `Total: ${
-    total >= 1000 ? `${(total / 1000).toFixed(1)}k tokens` : `${total} tokens`
-  } across ${measured.length} node runs${
-    // Saying so keeps the total from reading as the whole truth.
-    missing > 0 ? ` (${missing} unmeasured)` : ""
-  }`;
+  const amount = total >= 1000 ? `${(total / 1000).toFixed(1)}k tokens` : `${total} tokens`;
+  // Saying so keeps the total from reading as the whole truth.
+  return pick(lang, {
+    vi: `Tổng: ${amount} qua ${measured.length} lần chạy node${missing > 0 ? ` (${missing} chưa đo)` : ""}`,
+    en: `Total: ${amount} across ${measured.length} node runs${missing > 0 ? ` (${missing} unmeasured)` : ""}`,
+  });
 }
 
 /**
@@ -125,21 +134,22 @@ export function runTotal(
  * is which. Own graphs come first — they are what the reader was most likely
  * looking for.
  */
-export function describeLibrary(graphs: Graph[]): string {
-  if (graphs.length === 0) return "No graphs.";
+export function describeLibrary(source: Graph[], lang: Lang = "en"): string {
+  if (source.length === 0) return pick(lang, { vi: "Chưa có flow nào.", en: "No graphs." });
+  const graphs = source.map((graph) => localizeGraph(graph, lang));
   const width = Math.max(...graphs.map((graph) => graph.id.length), 20);
   const nameWidth = Math.max(...graphs.map((graph) => graph.name.length), 20);
   return groupedLibrary(graphs)
     .map(
       (section) =>
-        `${section.label}\n` +
+        `${section.key === "own" ? ownGraphsLabel(lang) : groupLabel(section.key, section.label, lang)}\n` +
         section.graphs
           .map((graph) => {
             // The pattern is what somebody searching actually knows: "voting",
             // "orchestrator–worker". Neither word is in the name.
             const pattern = templatePattern(graph.id);
             return (
-              `  ${graph.id.padEnd(width)} ${graph.nodes.length} nodes  ` +
+              `  ${graph.id.padEnd(width)} ${graph.nodes.length} node${lang === "en" ? "s" : ""}  ` +
               (pattern ? `${graph.name.padEnd(nameWidth)}  ${pattern}` : graph.name)
             );
           })
@@ -206,13 +216,18 @@ function describeEdge(edge: GraphEdge, maxFanOut: number): string {
 }
 
 /** The full short form: nodes, edges, and what the validator has to say. */
-export function describeGraph(graph: Graph, problems: GraphProblem[]): string {
+export function describeGraph(
+  source: Graph,
+  problems: GraphProblem[],
+  lang: Lang = "en",
+): string {
+  const graph = localizeGraph(source, lang);
   return [
     `${graph.name} (${graph.id})`,
     graph.description,
     // The one line that answers "is this the graph for what I have in front
     // of me" — the description says how the graph works, not what it is fed.
-    ...(graph.example ? [`Example: ${runCommand(graph)}`] : []),
+    ...(graph.example ? [`${pick(lang, { vi: "Ví dụ", en: "Example" })}: ${runCommand(graph)}`] : []),
     "",
     ...graph.nodes.map(describeNode),
     "",
@@ -222,7 +237,7 @@ export function describeGraph(graph: Graph, problems: GraphProblem[]): string {
     // it reads the same as "the check never ran".
     ...(problems.length > 0
       ? problems.map((problem) => `  ${problem.level}: ${problem.message}`)
-      : ["  Check found nothing."]),
+      : [pick(lang, { vi: "  Kiểm tra: không thấy lỗi.", en: "  Check found nothing." })]),
   ].join("\n");
 }
 

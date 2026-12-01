@@ -5,9 +5,11 @@ import { openEditor, type MockBot } from "./mock-store";
 import { useDataBots } from "./live-store";
 import { BotAvatar, StatusDot } from "./bot-avatar";
 import { parseSubPath } from "./routes";
+import { useT } from "./use-t";
 
 function NavBot({ bot, current, live }: { bot: MockBot; current: { botId: string | null; threadId: string | null }; live: boolean }) {
   const navigate = useBbNavigate();
+  const t = useT();
   const openThread = (threadId: string) =>
     live ? navigate.toThread(threadId) : navigate.toPluginPanel("bots", { subPath: `bots/${bot.id}/threads/${threadId}` });
   const active = current.botId === bot.id;
@@ -25,7 +27,7 @@ function NavBot({ bot, current, live }: { bot: MockBot; current: { botId: string
           className="hagi-bots-nav__chevron"
           data-open={open || undefined}
           role="button"
-          aria-label={open ? `Thu gọn ${bot.name}` : `Mở rộng ${bot.name}`}
+          aria-label={open ? t(`Thu gọn ${bot.name}`, `Collapse ${bot.name}`) : t(`Mở rộng ${bot.name}`, `Expand ${bot.name}`)}
           onClick={(event) => {
             event.stopPropagation();
             setOpen(!open);
@@ -74,7 +76,7 @@ function NavBot({ bot, current, live }: { bot: MockBot; current: { botId: string
           ))}
           {bot.threads.length === 0 ? (
             <div className="hagi-bots-nav__thread" style={{ paddingLeft: 26, color: "var(--muted-foreground)" }}>
-              Chưa có hội thoại
+              {t("Chưa có hội thoại", "No conversations yet")}
             </div>
           ) : null}
         </div>
@@ -86,6 +88,7 @@ function NavBot({ bot, current, live }: { bot: MockBot; current: { botId: string
 // Cột trái riêng của trang Bots (slot experimental_sidebar trong navPanel).
 export function BotsPanelNav({ subPath }: PluginNavPanelProps) {
   const navigate = useBbNavigate();
+  const t = useT();
   const { bots, live } = useDataBots();
   const current = parseSubPath(subPath);
   return (
@@ -95,8 +98,8 @@ export function BotsPanelNav({ subPath }: PluginNavPanelProps) {
         <button
           type="button"
           className="hagi-bots-btn hagi-bots-btn--icon"
-          aria-label="Tạo bot mới"
-          title="Tạo bot mới"
+          aria-label={t("Tạo bot mới", "New bot")}
+          title={t("Tạo bot mới", "New bot")}
           onClick={() => openEditor({ kind: "create" })}
         >
           ＋
@@ -109,7 +112,7 @@ export function BotsPanelNav({ subPath }: PluginNavPanelProps) {
         onClick={() => navigate.toPluginPanel("bots", { subPath: "" })}
       >
         <span style={{ width: 12 }} />
-        <span style={{ flex: 1 }}>Tất cả</span>
+        <span style={{ flex: 1 }}>{t("Tất cả", "All")}</span>
         <span style={{ color: "var(--muted-foreground)", fontSize: 10 }}>{bots.length}</span>
       </button>
       {bots.map((bot) => (

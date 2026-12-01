@@ -7,6 +7,7 @@ Gộp ngày 2026-12-01 từ: `hagi-tasks-memory`, `hagi-agent-insight`. Mỗi ph
 ## Quyết định đã chốt
 - 2026-12-01 — Luồng chạy theo bước: gộp `graph-studio` (sajov/bb-plugins, MIT) vào `hagi-work` thành `features/flows/`, **giữ cả trình vẽ kéo thả** (`@xyflow/react`). Ngoại lệ có chủ ý của luật "thư viện canvas nặng → tách". Flow riêng từng dự án; mỗi node có cấu hình, instructions, model mặc định + fallback, chọn model theo tài khoản (cần hagi-ledger). Chi tiết: `plugins/hagi-work/SPEC.md`.
 - 2026-12-01 — Canvas (xem hoạt động mọi thread, run flow): làm thành tính năng `canvas` trong `hagi-work`, **sau** trình vẽ flow, dùng chung `@xyflow/react`. Nguồn: `bb-canvas/` của sajov (MIT, commit 532ed9f). Không dùng cho hagi-design (chỉ vẽ cây thread, không phải bảng vẽ tự do).
+- 2026-12-01 — Song ngữ vi/en (cài đặt `language`, mặc định `vi`): duyệt, CLI `bb hagi-work`, tên thư viện mẫu theo tiếng (`lib/templates-vi.ts`, chỉ thay chữ còn nguyên bản gốc). Tool và chỉ dẫn agent giữ tiếng Anh.
 
 ## Phần cũ: hagi-tasks-memory
 

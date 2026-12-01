@@ -16,6 +16,8 @@ Trạng thái: `dự kiến` · `đang làm` · `xong` · `bỏ`.
 
 Cập nhật 2026-11-20.
 
+- 2026-12-01 — Song ngữ vi/en (cài đặt `language`, mặc định `vi`): giao diện qua `features/use-t.ts`, lỗi RPC, đầu ra CLI. **Chưa dịch** chữ agent đọc (`runtime.ts`, khung tin `frame()` trong `cli.ts`, `mention.ts`) vì đổi sẽ đổi hành vi bot đang chạy; dữ liệu giả `mock-store.ts` giữ tiếng Việt.
+
 ### Phong cách & theo dõi
 
 - Phong cách "đội bot roster": card nhân sự, avatar SVG có mặt đổi theo trạng thái (đang làm/chờ input/nghỉ), chip màu, card nổi khi hover. Avatar waiting có vòng vàng.

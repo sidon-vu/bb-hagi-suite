@@ -9,6 +9,8 @@
 //
 // Pure functions only: what gets posted and who may answer. Sending lives in
 // server.ts, so this stays testable without a host.
+// hagi-work: phần người dùng thấy theo tiếng đã chọn; phần agent-only giữ tiếng Anh.
+import { pick, type Lang } from "../../../i18n";
 
 /** One part of a `threads.send` input, the subset this module produces. */
 export type MessagePart = {
@@ -39,17 +41,21 @@ export type AnswerSource = "chat" | "panel" | "elsewhere";
  * as a new turn and would otherwise try to be helpful — answer the question
  * itself, or approve on the user's behalf. An approval is the user's decision.
  */
-export function approvalMessage(ask: ApprovalAsk): MessagePart[] {
+export function approvalMessage(ask: ApprovalAsk, lang: Lang = "en"): MessagePart[] {
+  const command = `\`bb hagi-flow answer ${ask.runId} "<${pick(lang, { vi: "câu trả lời", en: "answer" })}>"\``;
   const visible = [
-    `**Flow is waiting for your approval** · ${ask.graphName} · node **${ask.label}**`,
+    pick(lang, {
+      vi: `**Flow đang chờ bạn duyệt** · ${ask.graphName} · node **${ask.label}**`,
+      en: `**Flow is waiting for your approval** · ${ask.graphName} · node **${ask.label}**`,
+    }),
     "",
     ask.question,
     "",
     "---",
-    `Reply here and your answer goes to run \`${ask.runId}\`. ` +
-      "You can also answer with " +
-      `\`bb hagi-flow answer ${ask.runId} "<answer>"\`. ` +
-      "Whichever comes first counts.",
+    pick(lang, {
+      vi: `Trả lời ngay tại đây, câu trả lời sẽ chuyển tới run \`${ask.runId}\`. Cũng có thể trả lời bằng ${command}. Cách nào tới trước thì tính.`,
+      en: `Reply here and your answer goes to run \`${ask.runId}\`. You can also answer with ${command}. Whichever comes first counts.`,
+    }),
   ].join("\n");
   const instructions = [
     "This message was posted by the hagi-work Flow feature, not typed by the user.",
@@ -76,15 +82,21 @@ export function approvalSettledMessage(args: {
   runId: string;
   label: string;
   outcome: { kind: "answered"; answer: string; source: AnswerSource } | { kind: "stopped" };
-}): MessagePart[] {
+}, lang: Lang = "en"): MessagePart[] {
   const where =
     args.outcome.kind === "answered" && args.outcome.source === "panel"
-      ? "in the Flow panel"
-      : "outside this chat";
+      ? pick(lang, { vi: "trong bảng Flow", en: "in the Flow panel" })
+      : pick(lang, { vi: "ngoài chat này", en: "outside this chat" });
   const visible =
     args.outcome.kind === "stopped"
-      ? `Flow: run \`${args.runId}\` was stopped. The approval **${args.label}** is no longer needed.`
-      : `Flow: the approval **${args.label}** of run \`${args.runId}\` was answered ${where} — no reply needed here.\n\n> ${quote(args.outcome.answer)}`;
+      ? pick(lang, {
+          vi: `Flow: run \`${args.runId}\` đã dừng. Không cần duyệt **${args.label}** nữa.`,
+          en: `Flow: run \`${args.runId}\` was stopped. The approval **${args.label}** is no longer needed.`,
+        })
+      : pick(lang, {
+          vi: `Flow: bước duyệt **${args.label}** của run \`${args.runId}\` đã được trả lời ${where} — không cần trả lời ở đây.`,
+          en: `Flow: the approval **${args.label}** of run \`${args.runId}\` was answered ${where} — no reply needed here.`,
+        }) + `\n\n> ${quote(args.outcome.answer)}`;
   const instructions =
     "Informational note from the hagi-work Flow feature. The approval is settled: " +
     "do not call hagi_flow_answer for it. Acknowledge in one short line at most.";

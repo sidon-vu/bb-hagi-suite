@@ -30,10 +30,10 @@ export interface MockBot {
 
 // Trạng thái bot suy ra từ thread: chờ input > đang làm > nghỉ (ưu tiên như bản gốc).
 export type BotStatus = "working" | "waiting" | "idle";
-export const STATUS_LABEL: Record<BotStatus, string> = {
-  working: "Đang làm",
-  waiting: "Chờ input",
-  idle: "Nghỉ",
+export const STATUS_LABEL: Record<BotStatus, { vi: string; en: string }> = {
+  working: { vi: "Đang làm", en: "Working" },
+  waiting: { vi: "Chờ input", en: "Waiting for input" },
+  idle: { vi: "Nghỉ", en: "Idle" },
 };
 
 export function botStatus(bot: MockBot): BotStatus {

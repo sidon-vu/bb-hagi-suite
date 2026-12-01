@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { pick, type Lang } from "../i18n";
 import { hbotMetadataSchema, type HbotEpisode, type HbotMetadata } from "./hagi-contract";
 
 const USER_MD_KEY = "user.md";
 
 // SQLite riêng của plugin (bb.storage.database()); không đụng DB của bots-sidebar.
-export function createHbotStore(bb: BbPluginApi) {
+export function createHbotStore(bb: BbPluginApi, lang: () => Lang) {
+  const t = (vi: string, en: string) => pick(lang(), { vi, en });
   const db = bb.storage.database();
   bb.storage.migrate(db, [
     "CREATE TABLE hbot_bots (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
@@ -22,7 +24,7 @@ export function createHbotStore(bb: BbPluginApi) {
   };
   const require = (botId: string): HbotMetadata => {
     const bot = get(botId);
-    if (!bot) throw new Error("Bot không tồn tại");
+    if (!bot) throw new Error(t("Bot không tồn tại", "Bot not found"));
     return bot;
   };
   const list = (): HbotMetadata[] =>
@@ -36,7 +38,7 @@ export function createHbotStore(bb: BbPluginApi) {
   };
   // Ghi record đã đầy đủ (import giữ nguyên id); KHÔNG ghi đè bot đã tồn tại.
   const insert = (bot: HbotMetadata): HbotMetadata => {
-    if (get(bot.id)) throw new Error(`Bot ${bot.id} đã tồn tại`);
+    if (get(bot.id)) throw new Error(t(`Bot ${bot.id} đã tồn tại`, `Bot ${bot.id} already exists`));
     return save(bot);
   };
   const create = (fields: Omit<HbotMetadata, "id" | "createdAt" | "updatedAt" | "order">): HbotMetadata =>
@@ -49,7 +51,7 @@ export function createHbotStore(bb: BbPluginApi) {
     });
   const update = (botId: string, expectedUpdatedAt: number, fields: Partial<HbotMetadata>): HbotMetadata => {
     const bot = require(botId);
-    if (bot.updatedAt !== expectedUpdatedAt) throw new Error("Bot vừa bị sửa ở nơi khác — tải lại rồi sửa tiếp");
+    if (bot.updatedAt !== expectedUpdatedAt) throw new Error(t("Bot vừa bị sửa ở nơi khác — tải lại rồi sửa tiếp", "The bot was just changed elsewhere — reload, then edit again"));
     return save({ ...bot, ...fields, id: bot.id, createdAt: bot.createdAt, updatedAt: Date.now() });
   };
   const remove = (botId: string): void => {
@@ -66,7 +68,7 @@ export function createHbotStore(bb: BbPluginApi) {
   const bind = (threadId: string, botId: string): void => {
     require(botId);
     const existing = owner(threadId);
-    if (existing && existing !== botId) throw new Error("Hội thoại đã thuộc bot khác — gỡ gán trước");
+    if (existing && existing !== botId) throw new Error(t("Hội thoại đã thuộc bot khác — gỡ gán trước", "The conversation belongs to another bot — unassign it first"));
     db.prepare("INSERT OR IGNORE INTO hbot_threads(thread_id,bot_id) VALUES (?,?)").run(threadId, botId);
   };
   const unbind = (threadId: string): void => {

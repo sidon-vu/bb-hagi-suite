@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useBbNavigate, useSettings } from "@get-bb/plugin-sdk/app";
+import { useT } from "./use-t";
 import { AnimatePresence, motion } from "motion/react";
 import { BotAvatar } from "./bot-avatar";
 import { botStatus, type MockBot, type MockThread } from "./mock-store";
@@ -69,12 +70,13 @@ function avatarIconUrl(bot: MockBot): Promise<string | undefined> {
 // OS toast qua Web Notification: hiện cả khi cửa sổ BB thu nhỏ (tab còn sống).
 // Live → navigate.toThread(threadId) tới chỗ duyệt thật; mock → trang chi tiết bot.
 function useOsNotify(enabled: boolean, live: boolean, items: WaitingItem[], navigate: ReturnType<typeof useBbNavigate>) {
+  const t = useT();
   const notified = useRef(new Set<string>());
   const ids = items.map((item) => item.thread.id).join(",");
 
   const fire = (bot: MockBot, thread: MockThread) => {
     void avatarIconUrl(bot).then((icon) => {
-      const toast = new Notification(`${bot.name} cần duyệt`, { body: thread.title, tag: `hagi-bot-${thread.id}`, ...(icon ? { icon } : {}) });
+      const toast = new Notification(t(`${bot.name} cần duyệt`, `${bot.name} needs approval`), { body: thread.title, tag: `hagi-bot-${thread.id}`, ...(icon ? { icon } : {}) });
       toast.onclick = () => {
         window.focus();
         if (live) navigate.toThread(thread.id);
@@ -114,6 +116,7 @@ function useOsNotify(enabled: boolean, live: boolean, items: WaitingItem[], navi
 // Live → toThread(threadId); mock → trang chi tiết bot.
 export function AttentionDock() {
   const { values, isLoading } = useSettings();
+  const t = useT();
   const navigate = useBbNavigate();
   const { bots, live } = useDataBots();
 
@@ -147,7 +150,7 @@ export function AttentionDock() {
               <strong>{bot.name}</strong>
               <small>{thread.title}</small>
             </span>
-            <span className="hagi-attention__cta">Cần duyệt</span>
+            <span className="hagi-attention__cta">{t("Cần duyệt", "Needs approval")}</span>
           </motion.button>
         ))}
       </AnimatePresence>

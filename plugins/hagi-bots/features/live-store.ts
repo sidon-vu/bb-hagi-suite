@@ -2,23 +2,26 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { experimental_useSidebarThreads, useRealtime, useRpc, useSettings } from "@get-bb/plugin-sdk/app";
 import type { PluginRpcResult } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./hagi-contract";
+import { pick, toLang, type Lang } from "../i18n";
 import { useBots as useMockBots, useUserMd as useMockUserMd, type MockBot, type MockThread } from "./mock-store";
 
 type ListResult = PluginRpcResult<typeof rpcContract["hb_bots_list"]>;
 type EpisodeResult = PluginRpcResult<typeof rpcContract["hb_episodes_list"]>;
 
-function relTime(ts: number): string {
+function relTime(ts: number, lang: Lang): string {
   const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
-  if (mins < 1) return "Vừa xong";
-  if (mins < 60) return `${mins} phút trước`;
+  if (mins < 1) return pick(lang, { vi: "Vừa xong", en: "Just now" });
+  if (mins < 60) return pick(lang, { vi: `${mins} phút trước`, en: `${mins} min ago` });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} giờ trước`;
-  return `${Math.floor(hours / 24)} ngày trước`;
+  if (hours < 24) return pick(lang, { vi: `${hours} giờ trước`, en: `${hours} h ago` });
+  const days = Math.floor(hours / 24);
+  return pick(lang, { vi: `${days} ngày trước`, en: `${days} days ago` });
 }
 
-function relCreated(ts: number): string {
+function relCreated(ts: number, lang: Lang): string {
   const days = Math.max(0, Math.floor((Date.now() - ts) / 86400000));
-  return days === 0 ? "Vừa vào đội" : `Vào đội ${days} ngày`;
+  if (days === 0) return pick(lang, { vi: "Vừa vào đội", en: "Just joined" });
+  return pick(lang, { vi: `Vào đội ${days} ngày`, en: `Joined ${days} days ago` });
 }
 
 function threadStatus(thread: { status: string; hasPendingInteraction: boolean }): MockThread["status"] {
@@ -39,6 +42,7 @@ export interface DataBots {
 export function useDataBots(): DataBots {
   const { values } = useSettings();
   const live = values?.botsBackend === true;
+  const lang = toLang(values?.language);
   const rpc = useRpc<typeof rpcContract>();
   const sidebar = experimental_useSidebarThreads();
   const mockBots = useMockBots();
@@ -111,15 +115,15 @@ export function useDataBots(): DataBots {
         memory: bot.memory,
         playbook: bot.playbook,
         episodes: epsByBot.get(bot.id) ?? [],
-        lastActivity: bound.length ? relTime(latest) : "Chưa chạy",
-        createdAt: relCreated(bot.createdAt),
+        lastActivity: bound.length ? relTime(latest, lang) : pick(lang, { vi: "Chưa chạy", en: "Not run yet" }),
+        createdAt: relCreated(bot.createdAt, lang),
         turns: bound.length,
         projects: bot.projects,
         threads,
         updatedAt: bot.updatedAt,
       };
     });
-  }, [live, mockBots, list, sidebar.threads, episodes]);
+  }, [live, mockBots, list, sidebar.threads, episodes, lang]);
 
   return { bots, live, loading, error, userMd: live ? (list?.userMd ?? "") : mockUserMd, refresh };
 }

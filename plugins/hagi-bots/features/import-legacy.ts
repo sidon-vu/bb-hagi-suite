@@ -1,6 +1,7 @@
 import path from "node:path";
 import { existsSync } from "node:fs";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { pick, type Lang } from "../i18n";
 import type { HbotStore } from "./bot-store";
 import type { HbotMetadata, HbotShape } from "./hagi-contract";
 
@@ -50,9 +51,13 @@ function clamp(value: unknown, max: number): string {
   return typeof value === "string" ? value.slice(0, max) : "";
 }
 
-function scan(bb: BbPluginApi): { dbPath: string | null; bots: LegacyRow[]; bindings: { threadId: string; botId: string }[]; sections: unknown[]; owners: { projectId: string; botId: string }[] } {
+const brokenIssue = (lang: Lang) => pick(lang, { vi: "JSON hỏng — bỏ qua", en: "Broken JSON — skipped" });
+const noDb = (lang: Lang) => pick(lang, { vi: "Không tìm thấy data.db của bots-sidebar", en: "bots-sidebar data.db not found" });
+
+function scan(bb: BbPluginApi, lang: Lang): { dbPath: string | null; bots: LegacyRow[]; bindings: { threadId: string; botId: string }[]; sections: unknown[]; owners: { projectId: string; botId: string }[] } {
   const dbPath = legacyDbPath(bb);
   if (!dbPath) return { dbPath: null, bots: [], bindings: [], sections: [], owners: [] };
+  const t = (vi: string, en: string) => pick(lang, { vi, en });
   const db = bb.storage.database();
   const esc = dbPath.replace(/'/g, "''");
   try {
@@ -68,21 +73,21 @@ function scan(bb: BbPluginApi): { dbPath: string | null; bots: LegacyRow[]; bind
       try {
         meta = JSON.parse(row.data) as Record<string, unknown>;
       } catch {
-        bots.push({ id: row.id, name: "(hỏng)", role: "", color: "#888888", shape: "round", soul: "", memory: "", order: 0, updatedAt: 0, extra: {}, issues: ["JSON hỏng — bỏ qua"] });
+        bots.push({ id: row.id, name: t("(hỏng)", "(broken)"), role: "", color: "#888888", shape: "round", soul: "", memory: "", order: 0, updatedAt: 0, extra: {}, issues: [brokenIssue(lang)] });
         continue;
       }
       const avatar = (meta.avatar ?? {}) as Record<string, unknown>;
       const soul = typeof meta.soul === "string" ? meta.soul : "";
       const memory = typeof meta.memory === "string" ? meta.memory : "";
       const issues: string[] = [];
-      if (soul.length > 4096) issues.push(`SOUL ${soul.length} ký tự > 4096 — sẽ cắt bớt`);
-      if (memory.length > 16384) issues.push(`MEMORY ${memory.length} ký tự > 16384 — sẽ cắt bớt`);
-      if (typeof meta.name !== "string" || meta.name.length === 0) issues.push("Thiếu tên");
+      if (soul.length > 4096) issues.push(t(`SOUL ${soul.length} ký tự > 4096 — sẽ cắt bớt`, `SOUL ${soul.length} chars > 4096 — will be trimmed`));
+      if (memory.length > 16384) issues.push(t(`MEMORY ${memory.length} ký tự > 16384 — sẽ cắt bớt`, `MEMORY ${memory.length} chars > 16384 — will be trimmed`));
+      if (typeof meta.name !== "string" || meta.name.length === 0) issues.push(t("Thiếu tên", "Missing name"));
       const { soul: _s, memory: _m, agents: _a, name: _n, role: _r, avatar: _av, id: _i, order: _o, updatedAt: _u, ...extra } = meta;
       if (meta.agents) (extra as Record<string, unknown>).agents = meta.agents;
       bots.push({
         id: row.id,
-        name: typeof meta.name === "string" ? meta.name : "(không tên)",
+        name: typeof meta.name === "string" ? meta.name : t("(không tên)", "(unnamed)"),
         role: typeof meta.role === "string" ? meta.role : "",
         color: typeof avatar.color === "string" && /^#[0-9a-fA-F]{6}$/.test(avatar.color) ? avatar.color : "#8b5cf6",
         shape: SHAPE_MAP[String(avatar.shape)] ?? "round",
@@ -102,9 +107,9 @@ function scan(bb: BbPluginApi): { dbPath: string | null; bots: LegacyRow[]; bind
   }
 }
 
-export function legacyPreview(bb: BbPluginApi, store: HbotStore): LegacyScan {
-  const { dbPath, bots, bindings, sections, owners } = scan(bb);
-  if (!dbPath) return { found: false, error: "Không tìm thấy data.db của bots-sidebar", bots: [], bindingCount: 0, sectionCount: 0, ownerCount: 0 };
+export function legacyPreview(bb: BbPluginApi, store: HbotStore, lang: Lang): LegacyScan {
+  const { dbPath, bots, bindings, sections, owners } = scan(bb, lang);
+  if (!dbPath) return { found: false, error: noDb(lang), bots: [], bindingCount: 0, sectionCount: 0, ownerCount: 0 };
   const existing = new Set(store.list().map((bot) => bot.id));
   const counts = new Map<string, number>();
   for (const binding of bindings) counts.set(binding.botId, (counts.get(binding.botId) ?? 0) + 1);
@@ -118,23 +123,23 @@ export function legacyPreview(bb: BbPluginApi, store: HbotStore): LegacyScan {
   };
 }
 
-export function legacyApply(bb: BbPluginApi, store: HbotStore): { imported: number; skipped: { id: string; name: string; reason: string }[]; bindings: number; warnings: string[] } {
-  const { dbPath, bots, bindings, sections, owners } = scan(bb);
-  if (!dbPath) throw new Error("Không tìm thấy data.db của bots-sidebar");
+export function legacyApply(bb: BbPluginApi, store: HbotStore, lang: Lang): { imported: number; skipped: { id: string; name: string; reason: string }[]; bindings: number; warnings: string[] } {
+  const { dbPath, bots, bindings, sections, owners } = scan(bb, lang);
+  if (!dbPath) throw new Error(noDb(lang));
   const existing = new Set(store.list().map((bot) => bot.id));
   const skipped: { id: string; name: string; reason: string }[] = [];
   const warnings: string[] = [];
   let imported = 0;
   let bound = 0;
-  const validBotIds = new Set(bots.filter((bot) => !bot.issues.includes("JSON hỏng — bỏ qua")).map((bot) => bot.id));
+  const validBotIds = new Set(bots.filter((bot) => !bot.issues.includes(brokenIssue(lang))).map((bot) => bot.id));
 
   for (const bot of bots) {
-    if (bot.issues.includes("JSON hỏng — bỏ qua")) {
-      skipped.push({ id: bot.id, name: bot.name, reason: "JSON hỏng" });
+    if (bot.issues.includes(brokenIssue(lang))) {
+      skipped.push({ id: bot.id, name: bot.name, reason: pick(lang, { vi: "JSON hỏng", en: "Broken JSON" }) });
       continue;
     }
     if (existing.has(bot.id)) {
-      skipped.push({ id: bot.id, name: bot.name, reason: "đã có trong hagi-bots" });
+      skipped.push({ id: bot.id, name: bot.name, reason: pick(lang, { vi: "đã có trong hagi-bots", en: "already in hagi-bots" }) });
       continue;
     }
     // Giữ nguyên id + thứ tự + mốc cũ (old metadata không có createdAt → dùng updatedAt)

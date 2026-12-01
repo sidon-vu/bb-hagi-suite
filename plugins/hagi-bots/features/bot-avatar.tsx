@@ -1,4 +1,5 @@
 import { botStatus, STATUS_LABEL, type BotStatus, type MockBot } from "./mock-store";
+import { useT } from "./use-t";
 
 // Mặt biểu cảm theo trạng thái bot (vẽ SVG, không cần asset).
 function Face({ status }: { status: BotStatus }) {
@@ -43,9 +44,10 @@ export function StatusDot({ status }: { status: "idle" | "working" | "waiting" }
 }
 
 export function StatusChip({ status, detail }: { status: BotStatus; detail?: string }) {
+  const t = useT();
   return (
     <span className="hagi-status-chip" data-status={status}>
-      {STATUS_LABEL[status]}
+      {t(STATUS_LABEL[status].vi, STATUS_LABEL[status].en)}
       {detail ? ` · ${detail}` : ""}
     </span>
   );

@@ -1,7 +1,7 @@
 // Tạo sườn plugin + file catalog. CHỈ tạo file chưa có, không bao giờ ghi đè (file catalog do bạn sửa tay).
 // Chạy: node scripts/seed.mjs        (cần `bb` trong PATH để đọc danh sách chợ)
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -133,10 +133,14 @@ ${list.map((p) => refRow(p, g.id)).join("\n")}
     bb: { name: `Hagi — ${g.title}`, description: g.goal.split(".")[0] + ".", branding: { icon: g.icon }, server: "./server.ts", app: "./app.tsx" },
     devDependencies: { "@get-bb/plugin-sdk": "0.6.157", "@types/node": "^22.0.0", "@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", typescript: "^5.7.0" },
   }, null, 2) + "\n");
+  put(`${dir}/i18n.ts`, readFileSync(join(root, "kit", "i18n.ts"), "utf8"));
   put(`${dir}/server.ts`, `import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { languageSetting, toLang } from "./i18n";
 
 export default async function plugin(bb: BbPluginApi) {
   bb.log.info("loaded");
+  // Ngôn ngữ khai báo trước để tên các công tắc bên dưới theo đúng tiếng. Chữ hiển thị: pick(lang, { vi, en }).
+  const lang = toLang((await bb.settings.define(languageSetting).get()).language);
   // Mỗi tính năng = một công tắc boolean, mặc định tắt. Thêm vào đây rồi ghi vào catalog/${g.id}.md.
   bb.settings.define({});
 }

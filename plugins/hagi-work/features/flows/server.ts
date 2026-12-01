@@ -49,6 +49,8 @@ import { checkModels, type WantedModel } from "./lib/model-check";
 import { SqliteCheckpointer } from "./lib/checkpointer";
 import { MIGRATIONS, createStore, type RunRow, type RunStatus } from "./lib/store";
 import { RENAMED_TEMPLATES, TEMPLATES, searchGraphs } from "./lib/templates";
+import { localizeGraph } from "./lib/templates-vi";
+import { pick, type Lang } from "../../i18n";
 import { whileWorkspaceBusy } from "./lib/workspace";
 
 import { ACTIVITY_EVENT_TYPES, describeActivity } from "./lib/activity";
@@ -354,7 +356,8 @@ export function fromGraphFile(json: string): Graph {
   return graph.data;
 }
 
-export function registerFlows(bb: BbPluginApi) {
+// lang: tiếng người dùng chọn (cài đặt `language`), đọc mỗi lần dùng nên đổi tiếng có hiệu lực ngay.
+export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
   const db = bb.storage.database();
   bb.storage.migrate(db, MIGRATIONS);
   const store = createStore(db);
@@ -620,7 +623,7 @@ export function registerFlows(bb: BbPluginApi) {
     void postToThread(
       row.id,
       row.threadId,
-      approvalMessage({ runId: row.id, graphName: row.graph.name, ...ask }),
+      approvalMessage({ runId: row.id, graphName: row.graph.name, ...ask }, lang()),
     );
   }
 
@@ -638,7 +641,7 @@ export function registerFlows(bb: BbPluginApi) {
     void postToThread(
       runId,
       entry.threadId,
-      approvalSettledMessage({ runId, label: entry.label, outcome }),
+      approvalSettledMessage({ runId, label: entry.label, outcome }, lang()),
     );
   }
 
@@ -1500,7 +1503,8 @@ export function registerFlows(bb: BbPluginApi) {
     store.insertRun({
       id: runId,
       graphId: args.graphId,
-      graph,
+      // Flow mẫu: tên bước + câu hỏi duyệt theo tiếng người dùng; prompt agent giữ nguyên.
+      graph: localizeGraph(graph, lang()),
       threadId: args.threadId,
       projectId: args.projectId,
       input: args.input,
@@ -1852,89 +1856,65 @@ export function registerFlows(bb: BbPluginApi) {
     },
   });
 
-  const CLI_COMMANDS = [
-      {
-        name: "graphs",
-        summary: "List graphs, optionally filtered",
-        usage: "bb hagi-flow graphs [search]",
-      },
-      {
-        name: "show",
-        summary: "Show a graph and what the check says",
-        usage: "bb hagi-flow show <graph-id>",
-      },
-      {
-        name: "run",
-        summary: "Start a run",
-        usage: 'bb hagi-flow run <graph-id> "<task>"',
-      },
-      { name: "runs", summary: "List runs", usage: "bb hagi-flow runs" },
-      {
-        name: "status",
-        summary: "Show one run in detail",
-        usage: "bb hagi-flow status <run-id>",
-      },
-      {
-        name: "answer",
-        summary: "Answer a waiting approval",
-        usage: 'bb hagi-flow answer <run-id> "<answer>"',
-      },
-      { name: "stop", summary: "Stop a run", usage: "bb hagi-flow stop <run-id>" },
-      {
-        name: "checkpoints",
-        summary: "Show a run's checkpoints",
-        usage: "bb hagi-flow checkpoints <run-id>",
-      },
-      {
-        name: "rerun",
-        summary: "Resume a run from a checkpoint",
-        usage: "bb hagi-flow rerun <run-id> <checkpoint-id>",
-      },
-      {
-        name: "delete",
-        summary: "Delete a graph of your own (templates stay)",
-        usage: "bb hagi-flow delete <graph-id>",
-      },
-      {
-        name: "export",
-        summary: "Write a graph as JSON to stdout",
-        usage: "bb hagi-flow export <graph-id> > my-graph.graph.json",
-      },
-      {
-        name: "import",
-        summary: "Read a graph from a JSON file",
-        usage: "bb hagi-flow import <file.json> [--overwrite]",
-      },
+  // Chữ người đọc trong terminal theo tiếng đang chọn, đọc lúc gọi lệnh.
+  const t = (vi: string, en: string) => pick(lang(), { vi, en });
+  const CLI_COMMANDS: Array<{ name: string; summary: { vi: string; en: string }; usage: string }> = [
+    { name: "graphs", summary: { vi: "Liệt kê flow, có thể lọc", en: "List graphs, optionally filtered" }, usage: "bb hagi-flow graphs [search]" },
+    { name: "show", summary: { vi: "Xem một flow và kết quả kiểm tra", en: "Show a graph and what the check says" }, usage: "bb hagi-flow show <graph-id>" },
+    { name: "run", summary: { vi: "Bắt đầu một run", en: "Start a run" }, usage: 'bb hagi-flow run <graph-id> "<task>"' },
+    { name: "runs", summary: { vi: "Liệt kê các run", en: "List runs" }, usage: "bb hagi-flow runs" },
+    { name: "status", summary: { vi: "Xem chi tiết một run", en: "Show one run in detail" }, usage: "bb hagi-flow status <run-id>" },
+    { name: "answer", summary: { vi: "Trả lời bước duyệt đang chờ", en: "Answer a waiting approval" }, usage: 'bb hagi-flow answer <run-id> "<answer>"' },
+    { name: "stop", summary: { vi: "Dừng một run", en: "Stop a run" }, usage: "bb hagi-flow stop <run-id>" },
+    { name: "checkpoints", summary: { vi: "Xem các checkpoint của run", en: "Show a run's checkpoints" }, usage: "bb hagi-flow checkpoints <run-id>" },
+    { name: "rerun", summary: { vi: "Chạy tiếp run từ một checkpoint", en: "Resume a run from a checkpoint" }, usage: "bb hagi-flow rerun <run-id> <checkpoint-id>" },
+    { name: "delete", summary: { vi: "Xoá flow của bạn (flow mẫu giữ nguyên)", en: "Delete a graph of your own (templates stay)" }, usage: "bb hagi-flow delete <graph-id>" },
+    { name: "export", summary: { vi: "Xuất flow ra JSON (stdout)", en: "Write a graph as JSON to stdout" }, usage: "bb hagi-flow export <graph-id> > my-graph.graph.json" },
+    { name: "import", summary: { vi: "Nhập flow từ file JSON", en: "Read a graph from a JSON file" }, usage: "bb hagi-flow import <file.json> [--overwrite]" },
   ];
 
   /** The command list as text — what `help` prints and what a wrong command earns. */
-  const usageText = [
+  const usageText = () => [
     "bb hagi-flow <command>",
     "",
-    ...CLI_COMMANDS.map((entry) => `  ${entry.usage.padEnd(56)} ${entry.summary}`),
+    ...CLI_COMMANDS.map((entry) => `  ${entry.usage.padEnd(56)} ${pick(lang(), entry.summary)}`),
     "",
     // The best way to start a run is the one the command list cannot show,
     // because it is not a command. A run's nodes are fresh threads: whatever
     // was settled in a conversation reaches them only if somebody writes it
-    // into the task. The agent in that conversation can do it and start the
-    // run itself — and `--help` is where someone looks for what is possible,
-    // at no cost in the panel, where vertical space is the scarce thing.
-    "A run's task is the only context it gets — its nodes are fresh threads and",
-    "cannot see your conversation. Rather than retyping what was settled, ask the",
-    "agent in that thread; it reads all of it and starts the run itself:",
-    "",
-    '  "Summarise what we settled here and start concept-domain with it"',
-    "",
-    "New flows are designed the same way, in natural language, in a chat:",
-    "",
-    '  /hagi-flow Build me a flow that reviews a change, loops until clean,',
-    "                and asks me before merging",
+    // into the task.
+    ...(lang() === "vi"
+      ? [
+          "Task là ngữ cảnh duy nhất run nhận được — mỗi node là thread mới, không thấy",
+          "cuộc trò chuyện của bạn. Thay vì gõ lại điều đã chốt, hãy nhờ agent trong thread",
+          "đó; nó đọc hết và tự bắt đầu run:",
+          "",
+          '  "Tóm tắt điều mình đã chốt ở đây rồi chạy concept-domain với nó"',
+          "",
+          "Flow mới cũng thiết kế như vậy, bằng lời thường, trong chat:",
+          "",
+          "  /hagi-flow Làm cho tôi một flow review thay đổi, lặp tới khi sạch,",
+          "             rồi hỏi tôi trước khi merge",
+        ]
+      : [
+          "A run's task is the only context it gets — its nodes are fresh threads and",
+          "cannot see your conversation. Rather than retyping what was settled, ask the",
+          "agent in that thread; it reads all of it and starts the run itself:",
+          "",
+          '  "Summarise what we settled here and start concept-domain with it"',
+          "",
+          "New flows are designed the same way, in natural language, in a chat:",
+          "",
+          "  /hagi-flow Build me a flow that reviews a change, loops until clean,",
+          "                and asks me before merging",
+        ]),
   ].join("\n");
 
   bb.cli.register({
     name: "hagi-flow",
-    summary: "Build graphs and steer runs (cycles, routing, approvals)",
-    commands: CLI_COMMANDS,
+    // shortcut: tên/tóm tắt lệnh đăng ký lúc nạp, đổi tiếng cần `bb plugin reload hagi-work` mới đổi theo.
+    summary: t("Dựng flow và điều khiển run (vòng lặp, rẽ nhánh, duyệt)", "Build graphs and steer runs (cycles, routing, approvals)"),
+    commands: CLI_COMMANDS.map((entry) => ({ ...entry, summary: pick(lang(), entry.summary) })),
     run: async (argv: string[], ctx) => {
       const [command, ...rest] = argv;
       const ok = (stdout: string) => ({ exitCode: 0, stdout: `${stdout}\n` });
@@ -1947,7 +1927,7 @@ export function registerFlows(bb: BbPluginApi) {
         case "help":
         case "--help":
         case "-h": {
-          return ok(usageText);
+          return ok(usageText());
         }
         case "graphs": {
           const term = rest.join(" ");
@@ -1955,20 +1935,20 @@ export function registerFlows(bb: BbPluginApi) {
           // A search that finds nothing says so, and says what it looked for.
           // An empty listing reads as an empty library.
           if (found.length === 0) {
-            return ok(`No graph matches "${term}".`);
+            return ok(t(`Không có flow nào khớp "${term}".`, `No graph matches "${term}".`));
           }
-          return ok(describeLibrary(found));
+          return ok(describeLibrary(found, lang()));
         }
         case "show": {
           const graph = rest[0] ? resolveGraph(rest[0]) : null;
-          if (!graph) return fail("Graph not found.");
+          if (!graph) return fail(t("Không tìm thấy flow.", "Graph not found."));
           const isLockedSkill = lockedSkillPredicate(await skillCatalog(ctx.projectId ?? null));
-          return ok(describeGraph(graph, validateGraph(graph, resolveGraph, isLockedSkill)));
+          return ok(describeGraph(graph, validateGraph(graph, resolveGraph, isLockedSkill), lang()));
         }
         case "run": {
           const [graphId, ...task] = rest;
           if (!graphId || task.length === 0) {
-            return fail('Usage: bb hagi-flow run <graph-id> "<task>"');
+            return fail(`${t("Cách dùng", "Usage")}: bb hagi-flow run <graph-id> "<task>"`);
           }
           let runIdStarted: string;
           try {
@@ -1981,39 +1961,39 @@ export function registerFlows(bb: BbPluginApi) {
           } catch (cause) {
             return fail(cause instanceof Error ? cause.message : String(cause));
           }
-          return ok(`Run started: ${runIdStarted}`);
+          return ok(`${t("Đã bắt đầu run", "Run started")}: ${runIdStarted}`);
         }
         case "runs": {
           return ok(
             store
               .listRuns(20)
               .map((row) => `${row.id}  ${row.status.padEnd(14)} ${row.graphId}`)
-              .join("\n") || "No runs.",
+              .join("\n") || t("Chưa có run nào.", "No runs."),
           );
         }
         case "status": {
           const dto = rest[0] ? toDto(rest[0]) : null;
-          if (!dto) return fail("Run not found.");
+          if (!dto) return fail(t("Không tìm thấy run.", "Run not found."));
           const lines = [
             `${dto.id}  ${dto.status}`,
-            `Graph: ${dto.graph.name}`,
+            `Flow: ${dto.graph.name}`,
             `Task: ${dto.input}`,
-            dto.error ? `Error: ${dto.error}` : "",
+            dto.error ? `${t("Lỗi", "Error")}: ${dto.error}` : "",
             "",
-            ...dto.nodeRuns.map((node) => describeAttempt(node, Date.now())),
+            ...dto.nodeRuns.map((node) => describeAttempt(node, Date.now(), lang())),
             // The run total answers the question the per-node lines raise.
             // Empty when nothing was measured, and then the blank line and the
             // heading go away with it.
-            ...(runTotal(dto.nodeRuns) ? ["", runTotal(dto.nodeRuns)] : []),
+            ...(runTotal(dto.nodeRuns) ? ["", runTotal(dto.nodeRuns, lang())] : []),
             dto.pendingQuestion
-              ? `\nWaiting for an answer: ${dto.pendingQuestion.question}`
+              ? `\n${t("Đang chờ trả lời", "Waiting for an answer")}: ${dto.pendingQuestion.question}`
               : "",
           ];
           return ok(lines.filter(Boolean).join("\n"));
         }
         case "answer": {
           const [runId, ...answer] = rest;
-          if (!runId) return fail("Usage: bb hagi-flow answer <run-id> <answer>");
+          if (!runId) return fail(`${t("Cách dùng", "Usage")}: bb hagi-flow answer <run-id> <answer>`);
           const row = store.getRun(runId);
           try {
             answerHuman(runId, answer.join(" "), {
@@ -2022,27 +2002,30 @@ export function registerFlows(bb: BbPluginApi) {
           } catch (cause) {
             return fail(cause instanceof Error ? cause.message : String(cause));
           }
-          return ok("Answer taken.");
+          return ok(t("Đã nhận câu trả lời.", "Answer taken."));
         }
         case "stop": {
-          if (!rest[0]) return fail("Usage: bb hagi-flow stop <run-id>");
+          if (!rest[0]) return fail(`${t("Cách dùng", "Usage")}: bb hagi-flow stop <run-id>`);
           requestStop(rest[0]);
-          return ok("Stopping the run.");
+          return ok(t("Đang dừng run.", "Stopping the run."));
         }
         case "checkpoints": {
           const runId = rest[0];
-          if (!runId) return fail("Usage: bb hagi-flow checkpoints <run-id>");
+          if (!runId) return fail(`${t("Cách dùng", "Usage")}: bb hagi-flow checkpoints <run-id>`);
           const row = store.getRun(runId);
-          if (!row) return fail("Run not found.");
+          if (!row) return fail(t("Không tìm thấy run.", "Run not found."));
           const { checkpoints } = await listCheckpointsFor(row);
-          if (checkpoints.length === 0) return ok("No checkpoints.");
+          if (checkpoints.length === 0) return ok(t("Chưa có checkpoint.", "No checkpoints."));
           const labelOf = (id: string) =>
             row.graph.nodes.find((node) => node.id === id)?.label ?? id;
           return ok(
             checkpoints
               .map(
                 (entry) =>
-                  `${entry.checkpointId}  before ${entry.next.map(labelOf).join(", ")}  (${entry.doneCount} ${entry.doneCount === 1 ? "result" : "results"} available)`,
+                  t(
+                    `${entry.checkpointId}  trước ${entry.next.map(labelOf).join(", ")}  (đã có ${entry.doneCount} kết quả)`,
+                    `${entry.checkpointId}  before ${entry.next.map(labelOf).join(", ")}  (${entry.doneCount} ${entry.doneCount === 1 ? "result" : "results"} available)`,
+                  ),
               )
               .join("\n"),
           );
@@ -2050,60 +2033,60 @@ export function registerFlows(bb: BbPluginApi) {
         case "rerun": {
           const [runId, checkpointId] = rest;
           if (!runId || !checkpointId) {
-            return fail("Usage: bb hagi-flow rerun <run-id> <checkpoint-id>");
+            return fail(`${t("Cách dùng", "Usage")}: bb hagi-flow rerun <run-id> <checkpoint-id>`);
           }
           try {
             rerunFrom(runId, checkpointId);
           } catch (cause) {
             return fail(cause instanceof Error ? cause.message : String(cause));
           }
-          return ok(`Run ${runId} resumes from ${checkpointId}.`);
+          return ok(t(`Run ${runId} chạy tiếp từ ${checkpointId}.`, `Run ${runId} resumes from ${checkpointId}.`));
         }
         case "delete": {
           const id = rest[0];
-          if (!id) return fail("Usage: bb hagi-flow delete <graph-id>");
+          if (!id) return fail(`${t("Cách dùng", "Usage")}: bb hagi-flow delete <graph-id>`);
           if (TEMPLATES.some((entry) => entry.id === id)) {
-            return fail(`"${id}" is a shipped template and stays.`);
+            return fail(t(`"${id}" là flow mẫu có sẵn, không xoá được.`, `"${id}" is a shipped template and stays.`));
           }
-          if (!store.getGraph(id)) return fail(`No graph of your own called "${id}".`);
+          if (!store.getGraph(id)) return fail(t(`Không có flow nào của bạn tên "${id}".`, `No graph of your own called "${id}".`));
           store.deleteGraph(id);
           publish();
-          return ok(`Deleted: ${id}`);
+          return ok(`${t("Đã xoá", "Deleted")}: ${id}`);
         }
         case "export": {
           const graph = rest[0] ? resolveGraph(rest[0]) : null;
-          if (!graph) return fail("Graph not found.");
+          if (!graph) return fail(t("Không tìm thấy flow.", "Graph not found."));
           // Raw JSON on stdout so it can be redirected straight into the repo.
           return { exitCode: 0, stdout: toGraphFile(graph) };
         }
         case "import": {
           const file = rest.find((arg) => !arg.startsWith("--"));
           if (!file) {
-            return fail("Usage: bb hagi-flow import <file.json> [--overwrite]");
+            return fail(`${t("Cách dùng", "Usage")}: bb hagi-flow import <file.json> [--overwrite]`);
           }
           let json: string;
           try {
             json = await readFile(resolve(file), "utf8");
           } catch (cause) {
             return fail(
-              `File unreadable: ${cause instanceof Error ? cause.message : String(cause)}`,
+              `${t("Không đọc được file", "File unreadable")}: ${cause instanceof Error ? cause.message : String(cause)}`,
             );
           }
           try {
             const graph = fromGraphFile(json);
             if (TEMPLATES.some((entry) => entry.id === graph.id)) {
               return fail(
-                `"${graph.id}" is a shipped template. Give the import a different id.`,
+                t(`"${graph.id}" là flow mẫu có sẵn. Hãy đặt id khác cho bản nhập.`, `"${graph.id}" is a shipped template. Give the import a different id.`),
               );
             }
             if (!rest.includes("--overwrite") && store.getGraph(graph.id)) {
               return fail(
-                `A graph "${graph.id}" already exists. Replace it with --overwrite.`,
+                t(`Đã có flow "${graph.id}". Thay bằng --overwrite.`, `A graph "${graph.id}" already exists. Replace it with --overwrite.`),
               );
             }
             const saved = store.saveGraph(graph, Date.now());
             publish();
-            return ok(`Imported: ${saved.id} (${saved.nodes.length} nodes)`);
+            return ok(`${t("Đã nhập", "Imported")}: ${saved.id} (${saved.nodes.length} nodes)`);
           } catch (cause) {
             return fail(cause instanceof Error ? cause.message : String(cause));
           }
@@ -2114,10 +2097,13 @@ export function registerFlows(bb: BbPluginApi) {
           // answer points there instead of at the command list.
           if (argv.length > 2) {
             return fail(
-              `"${argv.join(" ")}" reads like a request, not a command.\nDesign flows in a chat:\n\n  /hagi-flow ${argv.join(" ")}\n\nCommands: bb hagi-flow --help`,
+              t(
+                `"${argv.join(" ")}" giống một yêu cầu, không phải lệnh.\nThiết kế flow trong chat:\n\n  /hagi-flow ${argv.join(" ")}\n\nCác lệnh: bb hagi-flow --help`,
+                `"${argv.join(" ")}" reads like a request, not a command.\nDesign flows in a chat:\n\n  /hagi-flow ${argv.join(" ")}\n\nCommands: bb hagi-flow --help`,
+              ),
             );
           }
-          return fail(`Unknown command "${command}".\n\n${usageText}`);
+          return fail(`${t("Không có lệnh", "Unknown command")} "${command}".\n\n${usageText()}`);
       }
     },
   });
