@@ -28,7 +28,7 @@ Phải làm được ít nhất luồng `dev-task.yaml` của santaikhoan (22 b�
 | Tool cho agent: list, describe, run, get, save, answer, status | `server.ts` | — | Chép, đổi tên `graph_studio_*` → `hagi_flow_*` |
 | Kiểm model có thật, theo dõi hoạt động worker | `lib/model-check.ts`, `lib/activity.ts`, `lib/orphans.ts` | ~400 | Chép |
 
-**Bỏ:** `lib/templates.ts` (31 mẫu, tự viết mẫu riêng), `lib/crew.ts` + node `member` (không dùng Crew), `@hugeicons` (dùng icon của host).
+**Bỏ:** `@hugeicons` (dùng icon của host), RPC `canvasExtensionLayer`. **Giữ** (HaGi đổi 2026-12-01): `lib/templates.ts` (31 flow mẫu; mỗi dự án chọn mẫu rồi sửa, sau thêm flow chuẩn của HaGi), `lib/crew.ts` + node `member` để ngủ.
 
 ## Thêm mới (graph-studio không có)
 1. **Flow theo dự án.** graph-studio lưu flow dùng chung cho mọi dự án. Ở đây flow có `scope: project | global` và `projectId`.

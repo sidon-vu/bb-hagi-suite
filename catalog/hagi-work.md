@@ -6,6 +6,7 @@ Gộp ngày 2026-12-01 từ: `hagi-tasks-memory`, `hagi-agent-insight`. Mỗi ph
 
 ## Quyết định đã chốt
 - 2026-12-01 — Luồng chạy theo bước: gộp `graph-studio` (sajov/bb-plugins, MIT) vào `hagi-work` thành `features/flows/`, **giữ cả trình vẽ kéo thả** (`@xyflow/react`). Ngoại lệ có chủ ý của luật "thư viện canvas nặng → tách". Flow riêng từng dự án; mỗi node có cấu hình, instructions, model mặc định + fallback, chọn model theo tài khoản (cần hagi-ledger). Chi tiết: `plugins/hagi-work/SPEC.md`.
+- 2026-12-01 — Canvas (xem hoạt động mọi thread, run flow): làm thành tính năng `canvas` trong `hagi-work`, **sau** trình vẽ flow, dùng chung `@xyflow/react`. Nguồn: `bb-canvas/` của sajov (MIT, commit 532ed9f). Không dùng cho hagi-design (chỉ vẽ cây thread, không phải bảng vẽ tự do).
 
 ## Phần cũ: hagi-tasks-memory
 
@@ -18,7 +19,8 @@ Trạng thái: `dự kiến` · `đang làm` · `xong` · `bỏ`.
 
 | Tính năng | Khóa công tắc | Trạng thái | Lấy ý từ plugin | Ghi chú |
 |---|---|---|---|---|
-|  |  |  |  |  |
+| Canvas — xem hoạt động mọi thread + run flow | `canvas` | kế hoạch (sau trình vẽ) | bb-canvas của sajov (chép code, MIT) | Cây dự án → thread → lượt → tool → agent con, trạng thái trực tiếp |
+| Flow — luồng chạy theo bước (giai đoạn 1: phần server) | `flows` | đang làm | Graph Studio (chép code, MIT) | Bộ chạy LangGraph, cổng duyệt trong chat, tool `hagi_flow_*`, lệnh `bb hagi-flow`, flow theo dự án (`projectId`). Chưa có thẻ run, panel, trình vẽ. Bật/tắt cần `bb plugin reload` |
 
 ### Plugin tham khảo (88, tạo ngày 2026-11-19 từ `bb plugin search`)
 
@@ -38,7 +40,7 @@ Trạng thái: `ứng viên` · `đã chọn` · `đã chuyển` · `bỏ`. Sử
 | Project Instructions | Hazihell | [repo](https://github.com/Hazihell/bb-plugin-project-instructions) | 73 | Gives each bb project its own standing instructions and adds them to the system… | chưa kiểm tra | ứng viên |  |
 | Dispatch | slogsdon | [repo](https://www.npmjs.com/package/bb-plugin-dispatch) | 66 | Turns a one-liner into a scoped thread in the right project: classifies which b… | chưa kiểm tra | ứng viên |  |
 | GTD Sidebar | smsunarto | [repo](https://github.com/smsunarto/bb-plugins/tree/HEAD/plugins/gtd-sidebar) | 63 | Replaces the bb thread list with an inbox that splits threads into Next Action … | chưa kiểm tra | ứng viên |  |
-| Graph Studio | sajov | [repo](https://github.com/sajov/bb-plugins/tree/HEAD/bb-plugin-graph-studio) | 61 | Build agent loops that go back when review fails, run them on real BB threads, … | chưa kiểm tra | ứng viên |  |
+| Graph Studio | sajov | [repo](https://github.com/sajov/bb-plugins/tree/HEAD/bb-plugin-graph-studio) | 61 | Build agent loops that go back when review fails, run them on real BB threads, … | MIT | đã chuyển | commit 532ed9f → `features/flows/` |
 | Session Notes | pablooliva | [repo](https://github.com/pablooliva/bb-ide-session-notes-plugin) | 53 | Attaches private, thread-scoped notes to individual bb timeline messages, and n… | chưa kiểm tra | ứng viên |  |
 | Chief | divyesh-puri | [repo](https://github.com/divyesh-puri/bb-plugin-chief) | 50 | Coordinates project supervisors that delegate work to managed worker and review… | chưa kiểm tra | ứng viên |  |
 | Visual Workflows | dmitriikapustin | [repo](https://github.com/dmitriikapustin/bb-plugins-by-kapustin/tree/HEAD/plugins/visual-workflows) | 50 | Connect specialist steps on a canvas and follow their outputs through each run.… | chưa kiểm tra | ứng viên |  |
