@@ -975,7 +975,7 @@ export function registerFlows(bb: BbPluginApi) {
           projectId: project,
           address,
           body,
-          subject: `${run?.graph.name ?? "Graph Studio"} · ${label}`.slice(0, 200),
+          subject: `${run?.graph.name ?? "Flow"} · ${label}`.slice(0, 200),
           correlationId: memberCorrelationId(key),
         });
         if (!sent.messageId) {
@@ -2128,7 +2128,7 @@ export function registerFlows(bb: BbPluginApi) {
   bb.agents.registerTool({
     name: "hagi_flow_graphs",
     description:
-      "List the Graph Studio library: one line per graph with its id, node count and name. Use this before hagi_flow_describe or hagi_flow_run.",
+      "List the Flow library: one line per graph with its id, node count and name. Use this before hagi_flow_describe or hagi_flow_run.",
     parameters: z.object({}),
     execute: async (_params, ctx) => describeLibrary(libraryGraphs(ctx.projectId)),
   });
@@ -2136,7 +2136,7 @@ export function registerFlows(bb: BbPluginApi) {
   bb.agents.registerTool({
     name: "hagi_flow_describe",
     description:
-      "Describe one Graph Studio graph: purpose, nodes with their kind, skills and declared fields, all edges with their routing conditions, and the validator's findings. Use this to talk about what a graph does before running it.",
+      "Describe one flow: purpose, nodes with their kind, skills and declared fields, all edges with their routing conditions, and the validator's findings. Use this to talk about what a graph does before running it.",
     parameters: z.object({ graphId: z.string() }),
     execute: async ({ graphId }, ctx) => {
       const graph = resolveGraph(graphId);
@@ -2161,7 +2161,7 @@ export function registerFlows(bb: BbPluginApi) {
      * to pass through here.
      */
     description:
-      "Start a Graph Studio run: executes a stored graph whose nodes spawn BB threads (member nodes use a Crew member's existing thread instead). Supports cycles, conditional routing and human approval nodes.\n\nIMPORTANT: `input` is the only context the run gets. Its workers are fresh threads with no sight of this conversation, its attachments, or anything decided in it — and every node after the first reads only what the first one produced. So do not pass the user's last sentence: write out what the run needs to know. State the task, the constraints agreed here, what was already ruled out and why, and the paths of any files that matter (attachments included — quote what is relevant, workers cannot open them). Up to 8000 characters, and using them is usually right.",
+      "Start a Flow run: executes a stored graph whose nodes spawn BB threads (member nodes use a Crew member's existing thread instead). Supports cycles, conditional routing and human approval nodes.\n\nIMPORTANT: `input` is the only context the run gets. Its workers are fresh threads with no sight of this conversation, its attachments, or anything decided in it — and every node after the first reads only what the first one produced. So do not pass the user's last sentence: write out what the run needs to know. State the task, the constraints agreed here, what was already ruled out and why, and the paths of any files that matter (attachments included — quote what is relevant, workers cannot open them). Up to 8000 characters, and using them is usually right.",
     parameters: z.object({
       graphId: z.string(),
       input: z.string().min(1).max(8000),
@@ -2194,7 +2194,7 @@ export function registerFlows(bb: BbPluginApi) {
   bb.agents.registerTool({
     name: "hagi_flow_get",
     description:
-      "Return one Graph Studio graph as JSON (the same format hagi_flow_save accepts). Read a similar graph or template first when writing a new one, and read the current graph before changing it — save replaces the whole graph.",
+      "Return one flow as JSON (the same format hagi_flow_save accepts). Read a similar graph or template first when writing a new one, and read the current graph before changing it — save replaces the whole graph.",
     parameters: z.object({ graphId: z.string() }),
     execute: async ({ graphId }) => {
       const graph = resolveGraph(graphId);
@@ -2208,7 +2208,7 @@ export function registerFlows(bb: BbPluginApi) {
   bb.agents.registerTool({
     name: "hagi_flow_save",
     description: [
-      "Create or replace a Graph Studio graph from JSON, then report the validator's findings. Fix every error and save again before telling the user it is done.",
+      "Create or replace a flow from JSON, then report the validator's findings. Fix every error and save again before telling the user it is done.",
       "",
       "Shape (defaults may be left out): { id: lowercase-kebab, name, description, example: a real task in the user's words, nodes: [...], edges: [...] }.",
       "Node: { id, label, kind: agent | dialog | human | note | subgraph | member, prompt, skills: [skill ids], fields: [{ name, type: string|number|boolean|enum|list, options?: [..] }], maxVisits, maxAttempts, onError: stop|route, routing: first|every, providerId + model (both or neither; leave out to inherit the thread's model), graphId (subgraph only: the graph it imports), member (member only: 'member@crew') }.",
@@ -2268,7 +2268,7 @@ export function registerFlows(bb: BbPluginApi) {
           .filter((problem) => problem.level === "warning")
           .map((problem) => `- warning: ${problem.message}`),
         "",
-        "The user can review it in Graph Studio (panel → Edit), or run it with hagi_flow_run.",
+        "The user can review it with `bb hagi-flow show <id>`, or run it with hagi_flow_run.",
       ].join("\n");
     },
   });
@@ -2277,7 +2277,7 @@ export function registerFlows(bb: BbPluginApi) {
   // its description, so "#review-flow run it on the auth change" needs no id.
   bb.ui.registerMentionProvider({
     id: "graphs",
-    label: "Graph Studio",
+    label: "Flow",
     triggers: ["#"],
     search: ({ query }) =>
       searchGraphs(libraryGraphs(), query)
@@ -2292,11 +2292,11 @@ export function registerFlows(bb: BbPluginApi) {
         })),
     resolve: async (itemId) => {
       const graph = resolveGraph(itemId);
-      if (!graph) throw new Error(`Graph Studio has no graph "${itemId}".`);
+      if (!graph) throw new Error(`Flow has no graph "${itemId}".`);
       const isLockedSkill = lockedSkillPredicate(await skillCatalog(null));
       return {
         context: [
-          `The user refers to the Graph Studio graph "${graph.id}".`,
+          `The user refers to the flow "${graph.id}".`,
           describeGraph(graph, validateGraph(graph, resolveGraph, isLockedSkill)),
           "Use hagi_flow_run to run it, hagi_flow_get and hagi_flow_save to change it.",
         ].join("\n\n"),
@@ -2310,7 +2310,7 @@ export function registerFlows(bb: BbPluginApi) {
   bb.agents.registerTool({
     name: "hagi_flow_answer",
     description:
-      "Answer a Graph Studio run that is waiting at a human approval node, and let it continue. Use it only with what the user decided — never approve or answer on your own. Pass the runId and nodeId from the approval message and the user's answer in their own words. If the approval was already answered elsewhere, the tool says so; tell the user instead of retrying.",
+      "Answer a Flow run that is waiting at a human approval node, and let it continue. Use it only with what the user decided — never approve or answer on your own. Pass the runId and nodeId from the approval message and the user's answer in their own words. If the approval was already answered elsewhere, the tool says so; tell the user instead of retrying.",
     parameters: z.object({
       runId: z.string(),
       nodeId: z.string().optional(),
@@ -2333,7 +2333,7 @@ export function registerFlows(bb: BbPluginApi) {
 
   bb.agents.registerTool({
     name: "hagi_flow_status",
-    description: "Read the state of a Graph Studio run, including per-node results.",
+    description: "Read the state of a Flow run, including per-node results.",
     parameters: z.object({ runId: z.string() }),
     execute: async ({ runId }) => {
       const dto = toDto(runId);

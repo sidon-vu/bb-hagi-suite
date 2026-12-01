@@ -1,8 +1,8 @@
-// The Crew plugin (`crew`) as seen from Graph Studio: the four calls of its
+// The Crew plugin (`crew`) as seen from Flow: the four calls of its
 // RPC contract (crew docs §4.8) that a `member` node needs, and the check
 // that a graph's members exist.
 //
-// Crew is optional. Graph Studio does not depend on it at build time — the
+// Crew is optional. Flow does not depend on it at build time — the
 // contract is repeated here as zod schemas and reached through
 // `bb.sdk.plugins.callRpc` — and a graph without member nodes never calls it.
 // A graph *with* member nodes, however, must not run without it: the one
@@ -108,7 +108,7 @@ export function createCrewClient(callRpc: CallRpc) {
     // refusing is better than misreading it.
     if (result.contractVersion !== CREW_CONTRACT_VERSION) {
       throw new CrewUnavailableError(
-        `The Crew plugin speaks contract version ${result.contractVersion}; Graph Studio knows version ${CREW_CONTRACT_VERSION}. Update Graph Studio.`,
+        `The Crew plugin speaks contract version ${result.contractVersion}; Flow knows version ${CREW_CONTRACT_VERSION}. Update Flow.`,
       );
     }
     return result;

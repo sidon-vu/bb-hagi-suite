@@ -1,6 +1,6 @@
 // Approvals in the thread that started the run.
 //
-// A human node used to ask only in the Graph Studio panel. The person who
+// A human node used to ask only in the Flow panel. The person who
 // started the run is usually in the chat of the thread that started it, not in
 // the panel, so the run sat waiting on a question nobody saw. Now the question
 // is also posted into that thread, and the thread's agent passes the reply on
@@ -41,18 +41,18 @@ export type AnswerSource = "chat" | "panel" | "elsewhere";
  */
 export function approvalMessage(ask: ApprovalAsk): MessagePart[] {
   const visible = [
-    `**Graph Studio is waiting for your approval** · ${ask.graphName} · node **${ask.label}**`,
+    `**Flow is waiting for your approval** · ${ask.graphName} · node **${ask.label}**`,
     "",
     ask.question,
     "",
     "---",
     `Reply here and your answer goes to run \`${ask.runId}\`. ` +
-      "You can also answer in the Graph Studio panel, or with " +
+      "You can also answer with " +
       `\`bb hagi-flow answer ${ask.runId} "<answer>"\`. ` +
       "Whichever comes first counts.",
   ].join("\n");
   const instructions = [
-    "This message was posted by the Graph Studio plugin, not typed by the user.",
+    "This message was posted by the hagi-work Flow feature, not typed by the user.",
     `Run ${ask.runId} is paused at the human node "${ask.nodeId}" and needs the user's decision.`,
     "Do not answer or approve it yourself. Reply with one short line saying you are waiting for their answer.",
     "When the user replies to it, call hagi_flow_answer with " +
@@ -79,14 +79,14 @@ export function approvalSettledMessage(args: {
 }): MessagePart[] {
   const where =
     args.outcome.kind === "answered" && args.outcome.source === "panel"
-      ? "in the Graph Studio panel"
+      ? "in the Flow panel"
       : "outside this chat";
   const visible =
     args.outcome.kind === "stopped"
-      ? `Graph Studio: run \`${args.runId}\` was stopped. The approval **${args.label}** is no longer needed.`
-      : `Graph Studio: the approval **${args.label}** of run \`${args.runId}\` was answered ${where} — no reply needed here.\n\n> ${quote(args.outcome.answer)}`;
+      ? `Flow: run \`${args.runId}\` was stopped. The approval **${args.label}** is no longer needed.`
+      : `Flow: the approval **${args.label}** of run \`${args.runId}\` was answered ${where} — no reply needed here.\n\n> ${quote(args.outcome.answer)}`;
   const instructions =
-    "Informational note from the Graph Studio plugin. The approval is settled: " +
+    "Informational note from the hagi-work Flow feature. The approval is settled: " +
     "do not call hagi_flow_answer for it. Acknowledge in one short line at most.";
   return [
     { type: "text", text: visible, mentions: [] },
