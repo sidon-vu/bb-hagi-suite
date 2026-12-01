@@ -40,6 +40,18 @@ Chỉ tách khi có **ít nhất một** lý do:
 
 Không tách vì: muốn thêm một mục sidebar, thấy "khác nhóm", hay "để sau dễ mở rộng".
 
+## Gộp plugin chính thức (HaGi chốt 2026-12-01)
+Lấy tính năng của plugin BB (chính thức hoặc chợ) vào `hagi-*`, **tắt bản gốc**, tự sửa layout/giao diện/thêm tính năng; bản gốc có cập nhật thì bổ sung sang. Như paseo gộp better-paseo + playbooks.
+1. **Kiểm trước** (ghi kết quả vào `catalog/<plugin>.md`):
+   - Mã nguồn + giấy phép. Plugin `builtin:` của BB **không có repo công khai, không có giấy phép** (kiểm 2026-12-01: tasks, workflows, automations) → chỉ viết lại theo hành vi, không chép code.
+   - Có dùng hàm nội bộ BB mà plugin ngoài không gọi được không.
+   - Cái gì dựa vào nó (lệnh `bb <x>`, skill, plugin khác) và dữ liệu cũ có mang sang được không.
+   - Viết lại theo hành vi = ghi ra SPEC từ những gì quan sát được, rồi tự code theo SPEC; không mở code đã minify để chép. Nguồn: mô tả + ảnh trong chợ (`bb plugin search --json "<id>"`), `bb <lệnh> --help` từng lệnh con, skill cho agent (vd `bb-global-skills:tasks`), dữ liệu thật (`--json`), dùng thử trên giao diện (`bb tasks seed-demo`), RPC (`bb plugin rpc list <id>`; `tasks` không có). Hành vi ngầm (sắp xếp, xử lý lỗi) phải dùng thử mới thấy.
+2. **Ghi mốc nguồn**: id + phiên bản + ngày `updatedAt` của bản gốc vào cột "Lấy từ" trong [TRACKING.md](TRACKING.md) (và `PROVENANCE.md` nếu chép code).
+3. **Làm** theo 5 bước dưới, id `hagi-*` (id gốc bị BB giữ chỗ).
+4. **Tắt bản gốc** (`bb plugin disable <id>`) chỉ khi bản của mình đủ phần HaGi đang dùng; kiểm lại những thứ ở bước 1 vẫn chạy.
+5. **Theo cập nhật**: `bb plugin search --json "<id>"` so `updatedAt` với mốc đã ghi; có mới → đọc thay đổi, bổ sung, cập nhật mốc.
+
 ## Tính năng mới đi qua 5 bước
 1. **Xếp nhóm** theo bảng trên. Phân vân → hỏi HaGi, ghi quyết định vào `catalog/<plugin>.md`.
 2. **Chọn vùng màn hình** trong `plugin-surfaces.md`. Ưu tiên vùng không thử nghiệm.
