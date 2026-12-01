@@ -28,6 +28,7 @@
     "@langchain/core": "^1.2.10",
     "@langchain/langgraph": "^1.4.14",
     "@langchain/langgraph-checkpoint": "^1.1.5",
+    "@xyflow/react": "^12.12.1",
     "zod": "^4.6.7"
   }
 }

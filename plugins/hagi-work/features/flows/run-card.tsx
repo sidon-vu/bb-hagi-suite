@@ -1,7 +1,7 @@
 // Thẻ run trong tin nhắn + phần dùng chung với banner (danh sách bước, cổng duyệt bằng nút).
-// Chép ý từ graph-studio run-card.tsx (MIT, sajov 532ed9f). Giai đoạn 1 chưa có sơ đồ (@xyflow ở giai đoạn 2)
-// nên thay GraphCanvas bằng danh sách bước; bỏ nút mở panel (openThreadPanel đã bỏ trong SDK 0.6.157).
-import { useCallback, useEffect, useRef, useState } from "react";
+// Chép ý từ graph-studio run-card.tsx (MIT, sajov 532ed9f). Giai đoạn 2: sơ đồ GraphCanvas thay danh sách bước;
+// bỏ nút mở panel ở bước này (openThreadPanel đã bỏ trong SDK 0.6.157, trang Flow làm ở bước 2).
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Markdown,
   useRealtime,
@@ -11,6 +11,10 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import type { RunDto, rpcContract } from "./server";
 import { gateChoices } from "./lib/gate-choices";
+import { fanOutProgress } from "./lib/graph";
+import { activityByNode, durationByNode } from "./lib/activity";
+import { GraphCanvas } from "./graph-canvas";
+import { liveEdges, statusesFromRun, travelledEdges, useNow } from "./run-visual";
 import { toLang } from "../../i18n";
 import { useT } from "../use-t";
 
@@ -35,35 +39,48 @@ export function runStatusText(t: T, status: RunDto["status"]): string {
 /** Công tắc `flows` tắt thì RPC không có: thẻ/banner im lặng. */
 export const useFlowsOn = () => useSettings().values?.flows === true;
 
-const MARK: Record<RunDto["nodeRuns"][number]["status"], string> = {
-  running: "●", done: "✓", failed: "✕", skipped: "–",
-};
-
-/** Các lần chạy bước theo thứ tự bắt đầu (vòng lặp hiện đủ từng lượt). */
-export function StepList({ run }: { run: RunDto }) {
+/** Sơ đồ flow tô theo trạng thái run + lỗi của các bước hỏng. Gốc: graph-studio run-card.tsx RunView (MIT, sajov 532ed9f). */
+export function FlowGraph({ run, className }: { run: RunDto; className?: string }) {
   const t = useT();
+  const statuses = useMemo(() => {
+    const base = statusesFromRun(run);
+    for (const [nodeId, progress] of Object.entries(fanOutProgress(run.graph, run.state))) {
+      if (base[nodeId] === "failed") continue;
+      base[nodeId] = progress.done < progress.total ? "running" : "done";
+    }
+    return base;
+  }, [run]);
+  const branches = useMemo(() => fanOutProgress(run.graph, run.state), [run]);
+  const travelled = useMemo(() => travelledEdges(run), [run]);
+  const live = useMemo(() => liveEdges(run), [run]);
+  const activity = useMemo(() => activityByNode(run.nodeRuns), [run]);
+  const durations = useMemo(() => durationByNode(run.nodeRuns), [run]);
+  // Đồng hồ chạy cả lúc đang dừng: dừng là việc đang kết thúc, chưa phải đã kết thúc.
+  const now = useNow(run.status === "running" || run.status === "stopping");
   const label = (nodeId: string) => run.graph.nodes.find((n) => n.id === nodeId)?.label ?? nodeId;
-  const steps = [...run.nodeRuns].sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0));
-  if (steps.length === 0) return <p className="hagi-flow__muted">{t("Chưa có bước nào chạy.", "No step has run yet.")}</p>;
+  const failed = run.nodeRuns.filter((s) => s.error);
   return (
-    <ol className="hagi-flow__steps">
-      {steps.map((step) => (
-        <li key={step.id} className="hagi-flow__step" data-status={step.status}>
-          <span className="hagi-flow__mark" aria-hidden>{MARK[step.status]}</span>
-          <span className="hagi-flow__step-label">
-            {label(step.nodeId)}
-            {step.attempt > 1 ? ` · ${t("lượt", "pass")} ${step.attempt}` : ""}
-          </span>
-          {step.error ? <span className="hagi-flow__step-error">{step.error}</span> : null}
-        </li>
+    <>
+      <GraphCanvas
+        graph={run.graph}
+        statuses={statuses}
+        branches={branches}
+        activeEdgeKeys={travelled}
+        liveEdgeKeys={live}
+        activity={activity}
+        durations={durations}
+        now={now}
+        dimUnreached={run.nodeRuns.length > 0}
+        visits={run.state.visits ?? {}}
+        className={className ?? "max-h-[360px]"}
+      />
+      {failed.map((step) => (
+        <p key={step.id} className="hagi-flow__step-error">
+          {label(step.nodeId)}
+          {step.attempt > 1 ? ` · ${t("lượt", "pass")} ${step.attempt}` : ""}: {step.error}
+        </p>
       ))}
-      {run.pendingQuestion ? (
-        <li className="hagi-flow__step" data-status="waiting">
-          <span className="hagi-flow__mark" aria-hidden>?</span>
-          <span className="hagi-flow__step-label">{run.pendingQuestion.label}</span>
-        </li>
-      ) : null}
-    </ol>
+    </>
   );
 }
 
@@ -172,7 +189,7 @@ export function GateAnswer({ run, refetch, showQuestion = true }: { run: RunDto;
 export function RunView({ run, refetch }: { run: RunDto; refetch: () => void }) {
   return (
     <div className="hagi-flow__view">
-      <StepList run={run} />
+      <FlowGraph run={run} />
       {run.pendingQuestion ? <GateAnswer run={run} refetch={refetch} /> : null}
       {run.error ? <p className="hagi-flow__error">{run.error}</p> : null}
     </div>
