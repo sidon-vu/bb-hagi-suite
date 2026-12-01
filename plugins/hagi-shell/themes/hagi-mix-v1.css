@@ -1,0 +1,72 @@
+/* GENERATED bởi scripts/kit.mjs từ design/kits/hagi-mix-v1.json (theme cho BB). Không sửa tay: sửa công thức hoặc mẫu rồi build lại. */
+:root,
+.light {
+  --radius: .5rem;
+  --spacing: .25rem;
+  --primary: #b9770e;
+  --primary-foreground: #fffaf0;
+  --file-accent: #b9770e;
+  --success: #059669;
+  --warning: #D97706;
+  --warning-text: #B45309;
+  --destructive: #F43F5E;
+  --destructive-text: #BE123C;
+  --attention: #3B82F6;
+  --border: color-mix(in oklch, var(--ink) 20%, var(--canvas));
+  --border-hairline: color-mix(in oklch, var(--ink) 20%, var(--canvas));
+  --border-seam: color-mix(in oklch, var(--ink) 15%, var(--canvas));
+  --input: color-mix(in oklch, var(--ink) 34%, var(--canvas));
+  --surface-selected: color-mix(in oklch, #d4694a 22%, var(--canvas));
+  --surface-selected-border: #d4694a;
+  --ansi-0: #171614;
+  --ansi-1: #e5604a;
+  --ansi-2: #52c05c;
+  --ansi-3: #f2b13c;
+  --ansi-4: #4aa3d0;
+  --ansi-5: #c678b8;
+  --ansi-6: #4fb8a8;
+  --ansi-7: #d8d3c7;
+  --ansi-8: #6b665a;
+  --ansi-9: #f08a78;
+  --ansi-10: #7ad483;
+  --ansi-11: #f5c56b;
+  --ansi-12: #7cc0e6;
+  --ansi-13: #dc9bd0;
+  --ansi-14: #7fd1c3;
+  --ansi-15: #f5f1e8;
+  --ansi-bg-fg-0: #ece8df;
+  --ansi-bg-fg-1: #14110a;
+  --ansi-bg-fg-2: #14110a;
+  --ansi-bg-fg-3: #14110a;
+  --ansi-bg-fg-4: #14110a;
+  --ansi-bg-fg-5: #14110a;
+  --ansi-bg-fg-6: #14110a;
+  --ansi-bg-fg-7: #14110a;
+  --ansi-bg-fg-8: #ece8df;
+  --ansi-bg-fg-9: #14110a;
+  --ansi-bg-fg-10: #14110a;
+  --ansi-bg-fg-11: #14110a;
+  --ansi-bg-fg-12: #14110a;
+  --ansi-bg-fg-13: #14110a;
+  --ansi-bg-fg-14: #14110a;
+  --ansi-bg-fg-15: #14110a;
+}
+.dark {
+  --radius: .5rem;
+  --spacing: .25rem;
+  --primary: #f2b13c;
+  --primary-foreground: #14110a;
+  --file-accent: #f2b13c;
+  --success: #34D399;
+  --warning: #FBBF24;
+  --warning-text: #FBBF24;
+  --destructive: #FB7185;
+  --destructive-text: #FB7185;
+  --attention: #60A5FA;
+  --border: color-mix(in oklch, var(--ink) 20%, var(--canvas));
+  --border-hairline: color-mix(in oklch, var(--ink) 20%, var(--canvas));
+  --border-seam: color-mix(in oklch, var(--ink) 15%, var(--canvas));
+  --input: color-mix(in oklch, var(--ink) 34%, var(--canvas));
+  --surface-selected: color-mix(in oklch, #d4694a 38%, var(--canvas));
+  --surface-selected-border: #d4694a;
+}

@@ -4,6 +4,7 @@ Một mục tiêu: plugin nhìn như **một phần của BB**, tự đổi theo
 
 ## 4 luật
 1. **Màu, chữ, bo góc chỉ lấy từ biến CSS của BB** (`var(--tên)`). Bảng token: `bb-workbench/design/README.md`. Không viết `#hex`, `rgb()`.
+   Màu phụ (nhãn, biểu đồ, màu theo tên dự án), thẻ, chuyển động: lấy từ `kit/tokens.css` (biến `--hagi-*`) và `kit/tokens.ts` (`hue()`, `hueFor()`). Hai file này **sinh tự động** từ `bb-workbench/design/` (`node scripts/kit.mjs build <kit> --install`), không sửa tay.
 2. **Dùng lại component trước khi tự vẽ**, theo thứ tự:
    - host-components của BB (chat, ô nhập, markdown, diff, icon) — xem `plugin-surfaces.md` mục E;
    - component trong `components/ui/` của repo plugin (đã dùng token);

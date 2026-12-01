@@ -20,6 +20,12 @@
         "name": "Hagi Amber",
         "description": "Nền gần đen, nhấn vàng hổ phách, font mono toàn giao diện",
         "css": "./themes/hagi-amber.css"
+      },
+      {
+        "id": "hagi-mix-v1",
+        "name": "Hagi Mix",
+        "description": "Nền và chữ BB gốc, nhấn hổ phách, hàng chọn đỏ-cam, màu trạng thái tươi của kit paseo",
+        "css": "./themes/hagi-mix-v1.css"
       }
     ]
   },
