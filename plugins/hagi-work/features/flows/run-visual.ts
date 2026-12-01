@@ -14,6 +14,8 @@ export function statusesFromRun(run: RunDto | null): Record<string, NodeVisualSt
     out[nodeRun.nodeId] =
       nodeRun.status === "running" ? "running" : nodeRun.status === "failed" ? "failed" : nodeRun.status === "done" ? "done" : "idle";
   }
+  // Node duyệt (human) không có nodeRun: đã đi qua rồi thì tính là xong, không để hiện "chưa chạy".
+  for (const [nodeId, count] of Object.entries(run.state.visits ?? {})) if (count > 0 && !out[nodeId]) out[nodeId] = "done";
   if (run.pendingQuestion) out[run.pendingQuestion.nodeId] = "waiting";
   return out;
 }

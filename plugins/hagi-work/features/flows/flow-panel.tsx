@@ -138,7 +138,7 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
               <span className="hagi-flow__name">{run.graph.name}</span>
               <span className="hagi-flow__status" data-status={run.status}>{runStatusText(t, run.status)}{isLive(run) ? "…" : ""}</span>
             </div>
-            <RunView run={run} refetch={refetch} />
+            <RunView run={run} refetch={refetch} graphClassName="max-h-[640px]" />
           </div>
         ) : (
           <p className="hagi-flow__muted">{t("Chọn một flow hoặc một run ở cột bên trái.", "Pick a flow or a run on the left.")}</p>

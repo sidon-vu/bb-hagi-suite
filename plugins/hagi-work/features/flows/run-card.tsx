@@ -186,7 +186,7 @@ export function GateAnswer({ run, refetch, showQuestion = true }: { run: RunDto;
 }
 
 /** Danh sách bước + cổng duyệt (nếu đang chờ). */
-export function RunView({ run, refetch }: { run: RunDto; refetch: () => void }) {
+export function RunView({ run, refetch, graphClassName }: { run: RunDto; refetch: () => void; graphClassName?: string }) {
   return (
     <div className="hagi-flow__view">
       <FlowGraph run={run} />
