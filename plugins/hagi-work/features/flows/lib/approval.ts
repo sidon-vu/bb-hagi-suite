@@ -51,10 +51,13 @@ export function approvalMessage(ask: ApprovalAsk, lang: Lang = "en"): MessagePar
     "",
     ask.question,
     "",
+    // Thẻ run của hagi-work: hiện nút trả lời ngay dưới câu hỏi.
+    `::graph-run{run="${ask.runId}" gate="${ask.nodeId}"}`,
+    "",
     "---",
     pick(lang, {
-      vi: `Trả lời ngay tại đây, câu trả lời sẽ chuyển tới run \`${ask.runId}\`. Cũng có thể trả lời bằng ${command}. Cách nào tới trước thì tính.`,
-      en: `Reply here and your answer goes to run \`${ask.runId}\`. You can also answer with ${command}. Whichever comes first counts.`,
+      vi: `Bấm nút ở trên, hoặc trả lời ngay tại đây: câu trả lời sẽ chuyển tới run \`${ask.runId}\`. Cũng có thể dùng ${command}. Cách nào tới trước thì tính.`,
+      en: `Use the buttons above, or reply here and your answer goes to run \`${ask.runId}\`. You can also use ${command}. Whichever comes first counts.`,
     }),
   ].join("\n");
   const instructions = [

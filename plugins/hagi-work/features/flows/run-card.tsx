@@ -1,4 +1,4 @@
-// Thẻ run trong tin nhắn + phần dùng chung với banner (danh sách bước, cổng duyệt).
+// Thẻ run trong tin nhắn + phần dùng chung với banner (danh sách bước, cổng duyệt bằng nút).
 // Chép ý từ graph-studio run-card.tsx (MIT, sajov 532ed9f). Giai đoạn 1 chưa có sơ đồ (@xyflow ở giai đoạn 2)
 // nên thay GraphCanvas bằng danh sách bước; bỏ nút mở panel (openThreadPanel đã bỏ trong SDK 0.6.157).
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,6 +10,8 @@ import {
   type PluginMessageDirectiveProps,
 } from "@get-bb/plugin-sdk/app";
 import type { RunDto, rpcContract } from "./server";
+import { gateChoices } from "./lib/gate-choices";
+import { toLang } from "../../i18n";
 import { useT } from "../use-t";
 
 type T = ReturnType<typeof useT>;
@@ -32,19 +34,6 @@ export function runStatusText(t: T, status: RunDto["status"]): string {
 
 /** Công tắc `flows` tắt thì RPC không có: thẻ/banner im lặng. */
 export const useFlowsOn = () => useSettings().values?.flows === true;
-
-// Thẻ và banner là hai slot không chung cây React: nút "Trả lời" trên thẻ gọi banner qua kênh nhỏ này.
-type FocusListener = (runId: string) => boolean;
-const focusListeners = new Set<FocusListener>();
-export function onRunFocusRequest(listener: FocusListener): () => void {
-  focusListeners.add(listener);
-  return () => { focusListeners.delete(listener); };
-}
-function requestRunFocus(runId: string): boolean {
-  let handled = false;
-  for (const listener of focusListeners) handled = listener(runId) || handled;
-  return handled;
-}
 
 const MARK: Record<RunDto["nodeRuns"][number]["status"], string> = {
   running: "●", done: "✓", failed: "✕", skipped: "–",
@@ -78,52 +67,113 @@ export function StepList({ run }: { run: RunDto }) {
   );
 }
 
-/** Danh sách bước + câu hỏi đang chờ + ô trả lời. */
-export function RunView({ run, refetch, focusToken = 0 }: { run: RunDto; refetch: () => void; focusToken?: number }) {
+/**
+ * Nút trả lời cổng duyệt. Flow có nhánh theo câu trả lời → mỗi nhánh một nút.
+ * Không có nhánh → Đồng ý · Sửa… · Dừng run. "Khác…" luôn còn để gõ tự do.
+ */
+export function GateAnswer({ run, refetch, showQuestion = true }: { run: RunDto; refetch: () => void; showQuestion?: boolean }) {
   const t = useT();
+  const lang = toLang(useSettings().values?.language);
   const rpc = useRpc<typeof rpcContract>();
-  const [answer, setAnswer] = useState("");
+  const [mode, setMode] = useState<"buttons" | "revise" | "other">("buttons");
+  const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [confirmStop, setConfirmStop] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const answerRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (focusToken > 0) answerRef.current?.focus();
-  }, [focusToken, run.pendingQuestion?.nodeId]);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const question = run.pendingQuestion!;
+  useEffect(() => { if (mode !== "buttons") inputRef.current?.focus(); }, [mode]);
 
-  const send = () => {
-    const nodeId = run.pendingQuestion!.nodeId;
+  const done = (call: Promise<unknown>) => {
     setSending(true);
     setError(null);
-    rpc.call("answerHuman", { runId: run.id, answer: answer.trim(), nodeId }).then(
-      () => { setAnswer(""); refetch(); },
+    call.then(
+      () => { setText(""); setMode("buttons"); refetch(); },
       (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)),
     ).finally(() => setSending(false));
   };
+  const answer = (value: string) => done(rpc.call("answerHuman", { runId: run.id, answer: value, nodeId: question.nodeId }));
+  const stop = () => {
+    // Bấm 2 lần mới dừng, không dùng hộp thoại (hộp thoại chặn BB).
+    if (!confirmStop) { setConfirmStop(true); return; }
+    done(rpc.call("stopRun", { runId: run.id }));
+  };
 
+  const choices = gateChoices(run.graph.edges, question.nodeId, lang);
+  const submitText = () => {
+    const body = text.trim();
+    if (!body) return;
+    answer(mode === "revise" ? `${t("sửa", "revise")}: ${body}` : body);
+  };
+
+  return (
+    <div className="hagi-flow__question">
+      <p className="hagi-flow__eyebrow">{t("Chờ bạn duyệt", "Waiting for you")} · {question.label}</p>
+      {showQuestion ? <Markdown className="hagi-flow__question-text" content={question.question} /> : null}
+      <div className="hagi-flow__choices">
+        {choices.length > 0
+          ? choices.map((c, i) => (
+              <button
+                key={c.value}
+                type="button"
+                className={`hagi-flow__btn${i === 0 ? " hagi-flow__btn--primary" : ""}`}
+                title={t(`Gửi "${c.value}"`, `Sends "${c.value}"`)}
+                disabled={sending}
+                onClick={() => answer(c.value)}
+              >
+                {c.label}
+              </button>
+            ))
+          : (
+            <>
+              <button type="button" className="hagi-flow__btn hagi-flow__btn--primary" disabled={sending} onClick={() => answer(t("đồng ý", "approve"))}>
+                {t("Đồng ý", "Approve")}
+              </button>
+              <button type="button" className="hagi-flow__btn" disabled={sending} aria-pressed={mode === "revise"} onClick={() => setMode(mode === "revise" ? "buttons" : "revise")}>
+                {t("Sửa…", "Revise…")}
+              </button>
+            </>
+          )}
+        <button type="button" className="hagi-flow__btn" disabled={sending} aria-pressed={mode === "other"} onClick={() => setMode(mode === "other" ? "buttons" : "other")}>
+          {t("Khác…", "Other…")}
+        </button>
+        <button
+          type="button"
+          className="hagi-flow__btn hagi-flow__btn--danger"
+          disabled={sending}
+          onClick={stop}
+          onBlur={() => setConfirmStop(false)}
+        >
+          {confirmStop ? t("Bấm lần nữa để dừng", "Click again to stop") : t("Dừng run", "Stop run")}
+        </button>
+      </div>
+      {mode !== "buttons" ? (
+        <form className="hagi-flow__answer" onSubmit={(e) => { e.preventDefault(); submitText(); }}>
+          <input
+            ref={inputRef}
+            className="hagi-flow__input"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={mode === "revise" ? t("Cần sửa gì?", "What should change?") : t("Câu trả lời", "Your answer")}
+            aria-label={t("Câu trả lời cho cổng duyệt", "Answer to the approval")}
+            disabled={sending}
+          />
+          <button type="submit" className="hagi-flow__btn hagi-flow__btn--primary" disabled={sending || text.trim() === ""}>
+            {t("Gửi", "Send")}
+          </button>
+        </form>
+      ) : null}
+      {error ? <p role="alert" className="hagi-flow__error">{error}</p> : null}
+    </div>
+  );
+}
+
+/** Danh sách bước + cổng duyệt (nếu đang chờ). */
+export function RunView({ run, refetch }: { run: RunDto; refetch: () => void }) {
   return (
     <div className="hagi-flow__view">
       <StepList run={run} />
-      {run.pendingQuestion ? (
-        <div className="hagi-flow__question">
-          <p className="hagi-flow__eyebrow">{t("Chờ bạn duyệt", "Waiting for you")} · {run.pendingQuestion.label}</p>
-          <Markdown className="hagi-flow__question-text" content={run.pendingQuestion.question} />
-          <form className="hagi-flow__answer" onSubmit={(e) => { e.preventDefault(); if (answer.trim()) send(); }}>
-            <input
-              ref={answerRef}
-              className="hagi-flow__input"
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              placeholder={t("Trả lời (vd: duyệt, sửa: …, huỷ)", "Answer (e.g. approve, revise: …, cancel)")}
-              aria-label={t("Câu trả lời cho cổng duyệt", "Answer to the approval")}
-              disabled={sending}
-            />
-            <button type="submit" className="hagi-flow__btn hagi-flow__btn--primary" disabled={sending || answer.trim() === ""}>
-              {t("Tiếp tục", "Continue")}
-            </button>
-          </form>
-          {error ? <p role="alert" className="hagi-flow__error">{error}</p> : null}
-        </div>
-      ) : null}
+      {run.pendingQuestion ? <GateAnswer run={run} refetch={refetch} /> : null}
       {run.error ? <p className="hagi-flow__error">{run.error}</p> : null}
     </div>
   );
@@ -143,15 +193,18 @@ function usePrimaryCard(runId: string | null): boolean {
   return primary;
 }
 
-/** `::graph-run{run="…"}` — tên directive giữ như gốc để tin nhắn cũ vẫn hiện. */
+/**
+ * `::graph-run{run="…"}` — tên directive giữ như gốc để tin nhắn cũ vẫn hiện.
+ * `gate="…"`: thẻ nằm trong tin duyệt của cổng đó → chỉ hiện nút khi run còn chờ đúng cổng ấy.
+ */
 export function FlowRunCard({ attributes }: PluginMessageDirectiveProps) {
   const t = useT();
   const on = useFlowsOn();
   const runId = RUN_ID.test(attributes.run ?? "") ? attributes.run! : null;
+  const gate = attributes.gate ?? null;
   const rpc = useRpc<typeof rpcContract>();
-  const primary = usePrimaryCard(runId);
+  const primary = usePrimaryCard(gate ? null : runId);
   const [run, setRun] = useState<RunDto | null | undefined>(undefined);
-  const [inline, setInline] = useState(false);
 
   const refetch = useCallback(() => {
     if (!runId || !on) return;
@@ -165,6 +218,8 @@ export function FlowRunCard({ attributes }: PluginMessageDirectiveProps) {
   if (run === undefined) return <p className="hagi-flow__muted">{t("Đang tải run…", "Loading the run…")}</p>;
   if (run === null) return <p className="hagi-flow__muted">{t(`Không thấy run ${runId}.`, `Run ${runId} is not available here.`)}</p>;
 
+  // Tin duyệt: câu hỏi đã có trong tin nhắn, chỉ cần nút; cổng đã trả lời thì chỉ còn dòng trạng thái.
+  const waitingHere = run.pendingQuestion && (!gate || run.pendingQuestion.nodeId === gate);
   const done = run.nodeRuns.filter((s) => s.status === "done").length;
   const full = primary && !isLive(run);
   return (
@@ -173,20 +228,10 @@ export function FlowRunCard({ attributes }: PluginMessageDirectiveProps) {
         <span className="hagi-flow__name">{run.graph.name}</span>
         <span className="hagi-flow__status" data-status={run.status}>
           {runStatusText(t, run.status)} · {done} {t("bước xong", "steps done")}
-          {isLive(run) ? ` · ${t("theo dõi ở trên ô soạn", "live above the composer")}` : ""}
         </span>
-        {primary && run.pendingQuestion ? (
-          <button
-            type="button"
-            className="hagi-flow__btn hagi-flow__btn--primary"
-            // Không có banner nào giữ run này (thread khác): mở ô trả lời ngay trong thẻ.
-            onClick={() => { if (!requestRunFocus(run.id)) setInline(true); }}
-          >
-            {t("Trả lời", "Answer")}
-          </button>
-        ) : null}
       </div>
-      {full || (inline && run.pendingQuestion) ? <RunView run={run} refetch={refetch} focusToken={inline ? 1 : 0} /> : null}
+      {full ? <RunView run={run} refetch={refetch} /> : null}
+      {!full && waitingHere ? <GateAnswer run={run} refetch={refetch} showQuestion={!gate} /> : null}
     </div>
   );
 }

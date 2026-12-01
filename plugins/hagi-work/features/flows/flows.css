@@ -77,7 +77,12 @@
   cursor: pointer;
 }
 .hagi-flow__btn--primary { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.hagi-flow__btn--danger { color: var(--destructive); }
+.hagi-flow__btn[aria-pressed="true"] { background: var(--accent); }
 .hagi-flow__btn:disabled { opacity: 0.5; cursor: default; }
+.hagi-flow__choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.hagi-flow__choices .hagi-flow__btn { padding: 5px 12px; font-size: 13px; }
+.hagi-flow__choices .hagi-flow__btn--danger { margin-left: auto; }
 .hagi-flow__error { margin: 0; padding: 4px 8px; border-radius: 6px; color: var(--destructive); font-size: 12px; }
 
 /* min-width/max-width giữ banner không đẩy nút gửi ra khỏi ô soạn. */

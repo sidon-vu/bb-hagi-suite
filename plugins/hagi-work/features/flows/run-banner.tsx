@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useBbContext, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import type { RunDto, rpcContract } from "./server";
-import { REALTIME, RunView, isLive, onRunFocusRequest, runStatusText, useFlowsOn } from "./run-card";
+import { REALTIME, RunView, isLive, runStatusText, useFlowsOn } from "./run-card";
 import { useT } from "../use-t";
 
 /** Cắt câu hỏi dài để banner không đòi chiều rộng quá ô soạn. */
@@ -28,7 +28,6 @@ export function FlowRunBanner() {
   const [runs, setRuns] = useState<RunDto[]>([]);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [focusToken, setFocusToken] = useState(0);
 
   const refetch = useCallback(() => {
     if (!threadId || !on) { setRuns([]); return; }
@@ -39,18 +38,6 @@ export function FlowRunBanner() {
   useRealtime(REALTIME, refetch);
 
   const active = runs.filter(isLive);
-  const ids = active.map((run) => run.id).join(",");
-  useEffect(
-    () => onRunFocusRequest((runId) => {
-      if (!ids.split(",").includes(runId)) return false;
-      setChosen(runId);
-      setCollapsed(false);
-      writeCollapsed(false);
-      setFocusToken((n) => n + 1);
-      return true;
-    }),
-    [ids],
-  );
 
   if (active.length === 0) return null;
   // Chỉ mở một run; chưa chọn thì ưu tiên run đang chờ duyệt.
@@ -91,7 +78,7 @@ export function FlowRunBanner() {
             </button>
             {open ? (
               <div className="hagi-flow__banner-body">
-                <RunView run={run} refetch={refetch} focusToken={focusToken} />
+                <RunView run={run} refetch={refetch} />
               </div>
             ) : null}
           </div>
