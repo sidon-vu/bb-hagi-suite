@@ -4,6 +4,9 @@ Tasks, workflow, ghi chú, memory, skill, prompt; xem agent đã làm gì (trace
 
 Gộp ngày 2026-12-01 từ: `hagi-tasks-memory`, `hagi-agent-insight`. Mỗi phần dưới giữ nguyên bảng của catalog cũ.
 
+## Quyết định đã chốt
+- 2026-12-01 — Luồng chạy theo bước: gộp `graph-studio` (sajov/bb-plugins, MIT) vào `hagi-work` thành `features/flows/`, **giữ cả trình vẽ kéo thả** (`@xyflow/react`). Ngoại lệ có chủ ý của luật "thư viện canvas nặng → tách". Flow riêng từng dự án; mỗi node có cấu hình, instructions, model mặc định + fallback, chọn model theo tài khoản (cần hagi-ledger). Chi tiết: `plugins/hagi-work/SPEC.md`.
+
 ## Phần cũ: hagi-tasks-memory
 
 Tasks, workflow, ghi chú, memory, skill, thư viện prompt.
