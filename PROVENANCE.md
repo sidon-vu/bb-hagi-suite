@@ -4,4 +4,4 @@ Mỗi lần chuyển code từ plugin của người khác vào bộ này, ghi m
 
 | Tính năng của bạn | Plugin của bạn | Plugin gốc | Repo | Commit gốc | Tác giả | Giấy phép | Phần đã dùng | Ngày |
 |---|---|---|---|---|---|---|---|---|
-| Độ rộng khung chat | hagi-appearance | Chat Width | https://github.com/werserk/bb-plugin-chat-width | c568d72 | werserk | MIT | Các CSS selector (`[data-thread-window]`, `.chat-prompt-box`...) và ý tưởng đặt biến `max-width`; code React/settings viết lại | 2026-11-19 |
+| Độ rộng khung chat | hagi-shell (trước là hagi-appearance) | Chat Width | https://github.com/werserk/bb-plugin-chat-width | c568d72 | werserk | MIT | Các CSS selector (`[data-thread-window]`, `.chat-prompt-box`...) và ý tưởng đặt biến `max-width`; code React/settings viết lại | 2026-11-19 |

@@ -14,9 +14,9 @@ Thư mục `plugins/<tên>/`, mỗi cái là một plugin BB đứng độc lậ
 
 ```sh
 # build thử một plugin
-cd plugins/hagi-composer && npm install && bb plugin build .
+cd plugins/hagi-chat && npm install && bb plugin build .
 # cài từ máy này
-bb plugin install path:. --plugin hagi-composer
+bb plugin install path:. --plugin hagi-chat
 ```
 
 ## Tạo lại hoặc làm mới catalog

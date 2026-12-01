@@ -1,0 +1,63 @@
+{
+  "$schema": "https://getbb.app/schemas/marketplace.schema.json",
+  "schemaVersion": 1,
+  "name": "hagi-suite",
+  "displayName": "Hagi Suite",
+  "description": "Bộ plugin BB của HaGi, chia theo nhóm (xem docs/ECOSYSTEM.md).",
+  "plugins": [
+    {
+      "id": "hagi-chat",
+      "displayName": "Hagi — Trò chuyện",
+      "description": "Đọc, hiển thị và soạn trong cuộc trò chuyện: tìm kiếm, minimap, sơ đồ trong câu trả lời, ô nhập tin.",
+      "icon": "MessageSquare",
+      "author": { "name": "HaGi", "github": "sidon-vu" },
+      "tags": ["thread-content"],
+      "source": { "git": { "url": "https://github.com/sidon-vu/bb-hagi-suite.git", "subdir": "plugins/hagi-chat", "ref": "main" } }
+    },
+    {
+      "id": "hagi-shell",
+      "displayName": "Hagi — Khung app",
+      "description": "Khung app: sidebar, danh sách thread, header, theme, màu, cỡ chữ, bố cục.",
+      "icon": "Palette",
+      "author": { "name": "HaGi", "github": "sidon-vu" },
+      "tags": ["thread-management", "themes"],
+      "source": { "git": { "url": "https://github.com/sidon-vu/bb-hagi-suite.git", "subdir": "plugins/hagi-shell", "ref": "main" } }
+    },
+    {
+      "id": "hagi-work",
+      "displayName": "Hagi — Việc và agent",
+      "description": "Tasks, workflow, memory, skill, prompt; xem agent đã làm gì.",
+      "icon": "ListChecks",
+      "author": { "name": "HaGi", "github": "sidon-vu" },
+      "tags": ["tasks", "memory"],
+      "source": { "git": { "url": "https://github.com/sidon-vu/bb-hagi-suite.git", "subdir": "plugins/hagi-work", "ref": "main" } }
+    },
+    {
+      "id": "hagi-code",
+      "displayName": "Hagi — Code và file",
+      "description": "Diff, PR, git, review trong chat; xem và sửa file.",
+      "icon": "GitPullRequest",
+      "author": { "name": "HaGi", "github": "sidon-vu" },
+      "tags": ["code-review", "files"],
+      "source": { "git": { "url": "https://github.com/sidon-vu/bb-hagi-suite.git", "subdir": "plugins/hagi-code", "ref": "main" } }
+    },
+    {
+      "id": "hagi-bots",
+      "displayName": "Hagi — Bots",
+      "description": "Trang Bots: quản lý bot trong một màn hình riêng, chỉ một nút ngoài điều hướng.",
+      "icon": "Bot",
+      "author": { "name": "HaGi", "github": "sidon-vu" },
+      "tags": ["bots"],
+      "source": { "git": { "url": "https://github.com/sidon-vu/bb-hagi-suite.git", "subdir": "plugins/hagi-bots", "ref": "main" } }
+    },
+    {
+      "id": "hagi-ops",
+      "displayName": "Hagi — Vận hành",
+      "description": "Thông báo, terminal, giám sát máy, tiện ích.",
+      "icon": "Wrench",
+      "author": { "name": "HaGi", "github": "sidon-vu" },
+      "tags": ["environments", "cli", "notifications", "utilities"],
+      "source": { "git": { "url": "https://github.com/sidon-vu/bb-hagi-suite.git", "subdir": "plugins/hagi-ops", "ref": "main" } }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "name": "bb-plugin-hagi-shell",
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "bb": ">=0.50",
+    "bbPluginSdk": ">=0.6.157"
+  },
+  "bb": {
+    "name": "Hagi — Khung app",
+    "description": "Khung app: sidebar, danh sách thread, header, theme, màu, cỡ chữ, bố cục.",
+    "branding": {
+      "icon": "Palette"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx",
+    "themes": [
+      {
+        "id": "hagi-amber",
+        "name": "Hagi Amber",
+        "description": "Nền gần đen, nhấn vàng hổ phách, font mono toàn giao diện",
+        "css": "./themes/hagi-amber.css"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.157",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
+  }
+}

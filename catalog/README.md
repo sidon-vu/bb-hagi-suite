@@ -1,21 +1,21 @@
 # Catalog
 
-Mỗi plugin của bạn có một file: bảng "đang có gì" (bạn điền) và bảng plugin tham khảo (đã điền sẵn từ chợ BB ngày 2026-11-19, sắp theo lượt cài). Chợ có 674 plugin; 48 bản có sẵn trong BB bị bỏ qua, 626 bản bên ngoài đã được xếp nhóm.
+Mỗi nhóm có một file: bảng "đang có gì" (cập nhật khi làm) và bảng plugin tham khảo từ chợ BB, xếp theo lượt cài.
+Tính năng mới thuộc nhóm nào: xem [docs/ECOSYSTEM.md](../docs/ECOSYSTEM.md).
 
-| Plugin của bạn | Nhóm | Tham khảo | Tính năng đã làm |
+Ngày 2026-12-01 đã gộp 11 nhóm cũ thành các nhóm dưới đây (HaGi chốt). File gộp giữ nguyên bảng của nhóm cũ, mỗi nhóm cũ một mục "Phần cũ: …".
+
+| Nhóm | Plugin | Gộp từ | Tham khảo |
 |---|---|---|---|
-| [hagi-chat-reading](hagi-chat-reading.md) | Đọc chat | 37 | 0 |
-| [hagi-rich-render](hagi-rich-render.md) | Hiển thị phong phú | 16 | 0 |
-| [hagi-composer](hagi-composer.md) | Soạn tin | 23 | 0 |
-| [hagi-thread-nav](hagi-thread-nav.md) | Điều hướng thread | 67 | 0 |
-| [hagi-agent-insight](hagi-agent-insight.md) | Theo dõi agent | 60 | 0 |
-| [hagi-code-review](hagi-code-review.md) | Code và review | 63 | 0 |
-| [hagi-tasks-memory](hagi-tasks-memory.md) | Việc và ghi nhớ | 88 | 0 |
-| [hagi-appearance](hagi-appearance.md) | Giao diện | 72 | 0 |
-| [hagi-files](hagi-files.md) | Xem và sửa file | 37 | 0 |
-| [hagi-ops](hagi-ops.md) | Vận hành | 56 | 0 |
-| [_not-merged](_not-merged.md) | Không gộp (provider, cloud, bảo mật, công cụ plugin) | 106 | |
+| Trò chuyện | [hagi-chat](hagi-chat.md) | chat-reading, rich-render, composer | 76 |
+| Khung app | [hagi-shell](hagi-shell.md) | appearance, thread-nav | 136 |
+| Việc và agent | [hagi-work](hagi-work.md) | tasks-memory, agent-insight | 148 |
+| Code và file | [hagi-code](hagi-code.md) | code-review, files | 100 |
+| Vận hành | [hagi-ops](hagi-ops.md) | | 56 |
+| Bot | [hagi-bots](hagi-bots.md) | | |
+| Tài khoản và model | [hagi-ledger](hagi-ledger.md) | mới; **chưa có sườn plugin** | 153 |
+| Không gộp | [_not-merged](_not-merged.md) | cloud, bảo mật, công cụ plugin | |
 
-Còn 1 plugin chưa có danh mục (Command Center), chưa xếp nhóm.
-
-Việc xếp nhóm do script đoán theo danh mục và tên plugin, nên có chỗ lệch. Cứ chuyển dòng sang file nhóm đúng.
+- `hagi-design` chưa có catalog: chợ BB không có danh mục tương ứng. Tạo khi bắt đầu tính năng design đầu tiên.
+- Token/hạn mức nằm trong cả `hagi-work` (phần cũ agent-insight) và `hagi-ledger`. Khi làm Ledger thì lấy từ `hagi-ledger`.
+- Việc xếp nhóm do script đoán theo danh mục và tên, có chỗ lệch. Cứ chuyển dòng sang file nhóm đúng.

@@ -9,60 +9,54 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 // ---- 1. Các plugin của bạn (nhóm) ------------------------------------------------
 const GROUPS = [
-  { id: "hagi-chat-reading", title: "Đọc chat", icon: "BookOpen",
-    goal: "Đọc và tìm trong cuộc trò chuyện: tìm kiếm, mốc giờ, minimap, ghim lượt hỏi, tooltip link." },
-  { id: "hagi-rich-render", title: "Hiển thị phong phú", icon: "Sparkles",
-    goal: "Biến câu trả lời của agent thành sơ đồ, công thức, biểu đồ, bảng, giao diện." },
-  { id: "hagi-composer", title: "Soạn tin", icon: "PenLine",
-    goal: "Ô nhập tin: gợi ý prompt, cải thiện prompt, phím gửi, emoji, dán thuần text, hàng đợi." },
-  { id: "hagi-thread-nav", title: "Điều hướng thread", icon: "PanelLeft",
-    goal: "Sidebar, tab, tag, ghim, lưu trữ, đổi tên, chuyển nhanh giữa các thread. Nhiều bản thay sidebar, chỉ 1 bản chạy được: dùng ô chọn (select), không dùng công tắc." },
-  { id: "hagi-agent-insight", title: "Theo dõi agent", icon: "Activity",
-    goal: "Xem agent đã làm gì và tốn gì: traces, board, session log, tiến độ plan, token, tóm tắt." },
-  { id: "hagi-code-review", title: "Code và review", icon: "GitPullRequest",
-    goal: "Diff, PR, git, annotate trình duyệt, comment và review trong chat." },
-  { id: "hagi-tasks-memory", title: "Việc và ghi nhớ", icon: "ListChecks",
-    goal: "Tasks, workflow, ghi chú, memory, skill, thư viện prompt." },
-  { id: "hagi-appearance", title: "Giao diện", icon: "Palette",
-    goal: "Theme, màu, hiệu ứng. Theme chỉ cần 1 bản đang dùng." },
-  { id: "hagi-files", title: "Xem và sửa file", icon: "FileText",
-    goal: "Xem trước và sửa file: PDF, markdown, ảnh, code." },
+  { id: "hagi-chat", title: "Trò chuyện", icon: "MessageSquare",
+    goal: "Đọc, hiển thị và soạn trong cuộc trò chuyện: tìm kiếm, minimap, sơ đồ trong câu trả lời, ô nhập tin." },
+  { id: "hagi-shell", title: "Khung app", icon: "Palette",
+    goal: "Khung app: sidebar, danh sách thread, header, theme, màu, cỡ chữ, bố cục. Nhiều bản thay sidebar, chỉ 1 bản chạy được: dùng ô chọn (select), không dùng công tắc." },
+  { id: "hagi-work", title: "Việc và agent", icon: "ListChecks",
+    goal: "Tasks, workflow, memory, skill, prompt; xem agent đã làm gì." },
+  { id: "hagi-code", title: "Code và file", icon: "GitPullRequest",
+    goal: "Diff, PR, git, review trong chat; xem và sửa file." },
   { id: "hagi-ops", title: "Vận hành", icon: "Wrench",
     goal: "Thông báo, terminal, giám sát máy, tiện ích." },
+  // catalogOnly: chỉ tạo catalog, chưa dựng sườn plugin (chờ tính năng thật đầu tiên).
+  { id: "hagi-ledger", title: "Tài khoản và model", icon: "Wallet", catalogOnly: true,
+    goal: "Như hg-ledger của paseo-hagi: nhiều tài khoản cho một provider, cô lập credential, đổi tài khoản giữ context, theo dõi token/hạn mức, gateway model." },
 ];
 
 // ---- 2. Luật xếp plugin tham khảo vào nhóm ----------------------------------------
 const BY_CATEGORY = {
-  "Thread Content": "hagi-chat-reading",
-  "Thread Management": "hagi-thread-nav",
-  "Token Usage & Limits": "hagi-agent-insight",
-  "Code & Reviews": "hagi-code-review",
-  "Tasks & Workflows": "hagi-tasks-memory",
-  "Memory & Context": "hagi-tasks-memory",
-  "Themes & Appearance": "hagi-appearance",
-  "File Viewers & Editors": "hagi-files",
+  "Thread Content": "hagi-chat",
+  "Thread Management": "hagi-shell",
+  "Token Usage & Limits": "hagi-ledger",
+  "Agents & Providers": "hagi-ledger",
+  "Code & Reviews": "hagi-code",
+  "Tasks & Workflows": "hagi-work",
+  "Memory & Context": "hagi-work",
+  "Themes & Appearance": "hagi-shell",
+  "File Viewers & Editors": "hagi-code",
   "Utilities": "hagi-ops",
   "Notifications": "hagi-ops",
   "Command Line": "hagi-ops",
 };
 // Không gộp: giữ riêng để nguyên (khóa bí mật, dịch vụ nền, hạ tầng).
-const NOT_MERGED = ["Agents & Providers", "Environments & Cloud", "Plugin Development", "Security", "Uncategorized"];
+const NOT_MERGED = ["Environments & Cloud", "Plugin Development", "Security", "Uncategorized"];
 // Ngoại lệ theo tên, chỉ áp dụng trong 2 danh mục lớn. Luật đầu tiên khớp thì thắng.
 const OVERRIDES = {
   "Thread Content": [
-    ["hagi-chat-reading", /^(sticky prompt|prompt log)$/i],
-    ["hagi-rich-render", /mermaid|latex|diagram|generative ui|impromptu|visualiz|iris|openui|md prompt|color swatch|image preview|table expand|canvas|mesh gradient|syns|thread pages|thread images/i],
-    ["hagi-composer", /composer|prompt|ctrl\+enter|emoji picker|plain paste|re-phrase|dictation|hashstash|quick reply|followups|smart queue|skill dial|nudge|chat dock|hands-free/i],
-    ["hagi-agent-insight", /trac(e|ing)|agent board|session log|plan progress|time machine|changes map|recap|summaries|catch up|flare|rpiv/i],
-    ["hagi-tasks-memory", /notes|pinned files|bookmarks|^references$|floating notes/i],
-    ["hagi-code-review", /inline (comments|review)|browser annotate/i],
-    ["hagi-thread-nav", /thread tabs|chat tabs/i],
+    ["hagi-chat", /^(sticky prompt|prompt log)$/i],
+    ["hagi-chat", /mermaid|latex|diagram|generative ui|impromptu|visualiz|iris|openui|md prompt|color swatch|image preview|table expand|canvas|mesh gradient|syns|thread pages|thread images/i],
+    ["hagi-chat", /composer|prompt|ctrl\+enter|emoji picker|plain paste|re-phrase|dictation|hashstash|quick reply|followups|smart queue|skill dial|nudge|chat dock|hands-free/i],
+    ["hagi-work", /trac(e|ing)|agent board|session log|plan progress|time machine|changes map|recap|summaries|catch up|flare|rpiv/i],
+    ["hagi-work", /notes|pinned files|bookmarks|^references$|floating notes/i],
+    ["hagi-code", /inline (comments|review)|browser annotate/i],
+    ["hagi-shell", /thread tabs|chat tabs/i],
   ],
   "Thread Management": [
-    ["hagi-composer", /quick (chat|compose|thread)|ultra launcher/i],
-    ["hagi-appearance", /glow|tinted|badges/i],
-    ["hagi-agent-insight", /agent (calendar|graph|tv)|touch bar agent|project usage/i],
-    ["hagi-tasks-memory", /kanban|focus board|gtd|responsibilities/i],
+    ["hagi-chat", /quick (chat|compose|thread)|ultra launcher/i],
+    ["hagi-shell", /glow|tinted|badges/i],
+    ["hagi-work", /agent (calendar|graph|tv)|touch bar agent|project usage/i],
+    ["hagi-work", /kanban|focus board|gtd|responsibilities/i],
   ],
 };
 // Ghi chú tự động (đoán theo tên, hãy kiểm tra lại khi đọc mã).
@@ -76,7 +70,7 @@ function groupOf(p) {
 function notesOf(p, g) {
   const n = [];
   if (NEEDS_EXTERNAL.test(p.displayName)) n.push("cần tài khoản/API ngoài");
-  if (g === "hagi-thread-nav" && MAY_REPLACE_SIDEBAR.test(p.displayName)) n.push("có thể thay sidebar (độc quyền)");
+  if (g === "hagi-shell" && MAY_REPLACE_SIDEBAR.test(p.displayName)) n.push("có thể thay sidebar (độc quyền)");
   return n.join("; ");
 }
 
@@ -130,6 +124,7 @@ ${REF_HEAD}
 ${list.map((p) => refRow(p, g.id)).join("\n")}
 `);
 
+  if (g.catalogOnly) continue;
   const dir = `plugins/${g.id}`;
   const short_ = g.id;
   put(`${dir}/package.json`, JSON.stringify({
@@ -168,7 +163,7 @@ ${notMerged.sort(sortRefs).map((p) => refRow(p, "")).join("\n")}
 `);
 put(".bb/plugins.json", JSON.stringify({
   $schema: "https://getbb.app/schemas/plugins.schema.json", schemaVersion: 1, name: "hagi-suite",
-  plugins: GROUPS.map((g) => ({ name: g.id, source: `./plugins/${g.id}` })),
+  plugins: GROUPS.filter((g) => !g.catalogOnly).map((g) => ({ name: g.id, source: `./plugins/${g.id}` })),
 }, null, 2) + "\n");
 put(".gitignore", "node_modules/\ndist/\n");
 
