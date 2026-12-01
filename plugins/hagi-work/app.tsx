@@ -1,6 +1,7 @@
 import { definePluginApp } from "@get-bb/plugin-sdk/app";
 import { FlowRunBanner } from "./features/flows/run-banner";
 import { FlowRunCard } from "./features/flows/run-card";
+import { FLOW_PANEL_PATH, FlowPanel } from "./features/flows/flow-panel";
 import "./features/flows/flows.css";
 
 export default definePluginApp((app) => {
@@ -12,4 +13,6 @@ export default definePluginApp((app) => {
     banners: [{ id: "run", component: FlowRunBanner, chrome: "bare" }],
   });
   app.slots.messageDirective({ id: "graph-run", component: FlowRunCard });
+  // Trang Flow ở thanh trái: danh sách flow/mẫu/run. Công tắc `flows` tắt thì trang chỉ hiện một dòng báo.
+  app.slots.navPanel({ id: "flow", title: "Flow", icon: "Workflow", path: FLOW_PANEL_PATH, component: FlowPanel });
 });

@@ -1,0 +1,149 @@
+// Trang "Flow" ở thanh trái: danh sách flow (của dự án / dùng chung / mẫu), xem sơ đồ, dùng mẫu, xoá, xem các run gần đây.
+// Ý tưởng từ graph-studio graph-studio-panel.tsx + graph-picker.tsx (MIT, sajov 532ed9f); viết gọn lại, chưa có trình sửa (bước 3).
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useBbContext, useBbNavigate, useRealtime, useRpc, type PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
+import type { Graph } from "./lib/graph";
+import type { RunDto, rpcContract } from "./server";
+import { GraphCanvas } from "./graph-canvas";
+import { REALTIME, RunView, isLive, runStatusText, useFlowsOn } from "./run-card";
+import { useT } from "../use-t";
+
+export const FLOW_PANEL_PATH = "flow";
+
+/** subPath: "" | "graphs/<id>" | "runs/<id>" (đã mã hoá %). */
+function parseSubPath(subPath: string): { kind: "graph" | "run" | null; id: string } {
+  const [kind, id] = subPath.split("/");
+  if ((kind === "graphs" || kind === "runs") && id) return { kind: kind === "graphs" ? "graph" : "run", id: decodeURIComponent(id) };
+  return { kind: null, id: "" };
+}
+
+export function FlowPanel({ subPath }: PluginNavPanelProps) {
+  const t = useT();
+  const on = useFlowsOn();
+  const rpc = useRpc<typeof rpcContract>();
+  const navigate = useBbNavigate();
+  const { projectId } = useBbContext();
+  const [graphs, setGraphs] = useState<Graph[] | null>(null);
+  const [templateIds, setTemplateIds] = useState<Set<string>>(new Set());
+  const [runs, setRuns] = useState<RunDto[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const current = parseSubPath(subPath);
+
+  const refetch = useCallback(() => {
+    if (!on) return;
+    rpc.call("listGraphs", null).then(
+      (r) => { setGraphs(r.graphs); setTemplateIds(new Set(r.templates.map((g) => g.id))); },
+      (e) => setError(String(e?.message ?? e)),
+    );
+    rpc.call("listRuns", { threadId: null }).then((r) => setRuns(r.runs.slice(0, 20)), () => {});
+  }, [rpc, on]);
+  useEffect(refetch, [refetch]);
+  useRealtime(REALTIME, refetch);
+  useEffect(() => setConfirmDelete(false), [subPath]);
+
+  const open = (kind: "graphs" | "runs", id: string) => navigate.toPluginPanel(FLOW_PANEL_PATH, { subPath: `${kind}/${id}` });
+
+  // Có dự án đang chọn thì chỉ hiện flow của dự án đó + flow dùng chung.
+  const visible = useMemo(
+    () => (graphs ?? []).filter((g) => !projectId || g.projectId === null || g.projectId === projectId),
+    [graphs, projectId],
+  );
+  const own = visible.filter((g) => !templateIds.has(g.id));
+  const templates = visible.filter((g) => templateIds.has(g.id));
+  const graph = current.kind === "graph" ? (graphs ?? []).find((g) => g.id === current.id) ?? null : null;
+  const run = current.kind === "run" ? runs.find((r) => r.id === current.id) ?? null : null;
+
+  const use = async (template: Graph) => {
+    setError(null);
+    try {
+      const id = `${template.id.slice(0, 42)}-${Math.random().toString(36).slice(2, 5)}`;
+      const { graph: made } = await rpc.call("cloneTemplate", { templateId: template.id, id, name: template.name });
+      // Flow riêng từng dự án: bản sao thuộc dự án đang chọn.
+      if (projectId) await rpc.call("saveGraph", { graph: { ...made, projectId }, threadId: null });
+      refetch();
+      open("graphs", id);
+    } catch (e) {
+      setError(String((e as Error).message ?? e));
+    }
+  };
+
+  const remove = async (target: Graph) => {
+    if (!confirmDelete) { setConfirmDelete(true); return; }
+    try {
+      await rpc.call("deleteGraph", { id: target.id });
+      navigate.toPluginPanel(FLOW_PANEL_PATH, { subPath: "" });
+      refetch();
+    } catch (e) {
+      setError(String((e as Error).message ?? e));
+    }
+  };
+
+  if (!on) return <div className="hagi-flowpage"><p className="hagi-flow__muted">{t("Flow đang tắt trong cài đặt hagi-work.", "Flow is off in hagi-work settings.")}</p></div>;
+
+  const scope = (g: Graph) => (templateIds.has(g.id) ? t("mẫu", "template") : g.projectId ? t("dự án", "project") : t("chung", "shared"));
+  const row = (g: Graph) => (
+    <button key={g.id} type="button" className="hagi-flowpage__row" aria-current={graph?.id === g.id} onClick={() => open("graphs", g.id)}>
+      <span className="hagi-flow__truncate">{g.name}</span>
+      <span className="hagi-flow__muted">{scope(g)}</span>
+    </button>
+  );
+
+  return (
+    <div className="hagi-flowpage">
+      <nav className="hagi-flowpage__list" aria-label="Flow">
+        <h3>{t("Flow của dự án", "Project flows")}</h3>
+        {graphs === null ? <p className="hagi-flow__muted">{t("Đang tải…", "Loading…")}</p> : null}
+        {graphs && own.length === 0 ? <p className="hagi-flow__muted">{t("Chưa có flow riêng. Chọn một mẫu bên dưới rồi bấm “Dùng mẫu này”.", "No flows of your own yet. Pick a template below and press “Use template”.")}</p> : null}
+        {own.map(row)}
+        <h3>{t("Mẫu", "Templates")} ({templates.length})</h3>
+        {templates.map(row)}
+        <h3>{t("Run gần đây", "Recent runs")}</h3>
+        {runs.length === 0 ? <p className="hagi-flow__muted">{t("Chưa có run nào.", "No runs yet.")}</p> : null}
+        {runs.map((r) => (
+          <button key={r.id} type="button" className="hagi-flowpage__row" aria-current={run?.id === r.id} onClick={() => open("runs", r.id)}>
+            <span className="hagi-flow__truncate">{r.graph.name}</span>
+            <span className="hagi-flow__status" data-status={r.status}>{runStatusText(t, r.status)}</span>
+          </button>
+        ))}
+      </nav>
+
+      <section className="hagi-flowpage__main">
+        {error ? <p className="hagi-flow__error">{error}</p> : null}
+        {graph ? (
+          <>
+            <div className="hagi-flow__head">
+              <span className="hagi-flow__name">{graph.name}</span>
+              <span className="hagi-flow__muted">{scope(graph)} · {graph.nodes.length} node</span>
+            </div>
+            {graph.description ? <p>{graph.description}</p> : null}
+            <GraphCanvas graph={graph} className="max-h-[480px]" />
+            <div className="hagi-flowpage__actions">
+              {templateIds.has(graph.id) ? (
+                <button type="button" className="hagi-flow__btn hagi-flow__btn--primary" onClick={() => use(graph)}>{t("Dùng mẫu này", "Use template")}</button>
+              ) : (
+                <button type="button" className="hagi-flow__btn hagi-flow__btn--danger" onClick={() => remove(graph)}>
+                  {confirmDelete ? t("Bấm lần nữa để xoá", "Press again to delete") : t("Xoá flow", "Delete flow")}
+                </button>
+              )}
+            </div>
+            <p className="hagi-flow__muted">
+              {t("Để chạy: nhắn trong chat", "To run: say in a chat")} <code>{t(`chạy flow ${graph.id} với việc …`, `run flow ${graph.id} with the task …`)}</code>
+              {graph.example ? <> — {t("ví dụ", "e.g.")} “{graph.example}”</> : null}
+            </p>
+          </>
+        ) : run ? (
+          <div className="hagi-flowpage__run">
+            <div className="hagi-flow__head">
+              <span className="hagi-flow__name">{run.graph.name}</span>
+              <span className="hagi-flow__status" data-status={run.status}>{runStatusText(t, run.status)}{isLive(run) ? "…" : ""}</span>
+            </div>
+            <RunView run={run} refetch={refetch} />
+          </div>
+        ) : (
+          <p className="hagi-flow__muted">{t("Chọn một flow hoặc một run ở cột bên trái.", "Pick a flow or a run on the left.")}</p>
+        )}
+      </section>
+    </div>
+  );
+}

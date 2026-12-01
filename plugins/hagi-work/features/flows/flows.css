@@ -99,3 +99,15 @@
 }
 .hagi-flow__chevron { flex-shrink: 0; opacity: 0.6; }
 .hagi-flow__banner-body { padding: 0 10px 10px; background: var(--card); border-top: 1px solid var(--border); }
+
+/* Trang Flow (navPanel): cột danh sách + vùng chính; xếp dọc khi hẹp (điện thoại). */
+.hagi-flowpage { display: flex; gap: 16px; padding: 16px; min-height: 0; height: 100%; overflow: auto; font-size: 13px; }
+.hagi-flowpage__list { flex: 0 0 260px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hagi-flowpage__list h3 { margin: 12px 0 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); }
+.hagi-flowpage__list h3:first-child { margin-top: 0; }
+.hagi-flowpage__row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.hagi-flowpage__row:hover, .hagi-flowpage__row[aria-current="true"] { background: var(--accent); }
+.hagi-flowpage__main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.hagi-flowpage__actions { display: flex; gap: 8px; }
+.hagi-flowpage__main code { padding: 1px 4px; border-radius: 4px; background: var(--muted); }
+@media (max-width: 720px) { .hagi-flowpage { flex-direction: column; } .hagi-flowpage__list { flex: none; } }
