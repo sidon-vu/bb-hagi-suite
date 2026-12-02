@@ -6,6 +6,7 @@ import type { Graph, Role } from "./lib/graph";
 import type { RunDto, rpcContract } from "./server";
 import { GraphCanvas } from "./graph-canvas";
 import { FlowEditor, type ProjectOption } from "./flow-editor";
+import type { ProviderOption } from "./node-config";
 import { RolesManager } from "./roles-manager";
 import { REALTIME, RunView, isLive, runStatusText, useFlowsOn } from "./run-card";
 import { useT } from "../use-t";
@@ -30,6 +31,7 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
   const [runs, setRuns] = useState<RunDto[]>([]);
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
+  const [providers, setProviders] = useState<ProviderOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const current = parseSubPath(subPath);
@@ -47,6 +49,10 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
   useEffect(refetch, [refetch]);
   useRealtime(REALTIME, refetch);
   useEffect(() => setConfirmDelete(false), [subPath]);
+  // Hỏi từng provider khá chậm → chỉ nạp khi mở trình sửa, không nạp theo mỗi lần realtime.
+  useEffect(() => {
+    if (on && current.edit) rpc.call("listModels", null).then((r) => setProviders(r.providers), () => {});
+  }, [rpc, on, current.edit]);
 
   const open = (kind: "graphs" | "runs" | "roles", id: string, edit = false) =>
     navigate.toPluginPanel(FLOW_PANEL_PATH, { subPath: `${kind}/${id}${edit ? "/edit" : ""}` });
@@ -133,6 +139,7 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
             graph={graph}
             projects={projects}
             roles={roles}
+            providers={providers}
             resolve={(id) => (graphs ?? []).find((g) => g.id === id) ?? null}
             onSave={async (next) => {
               await rpc.call("saveGraph", { graph: next, threadId: null });

@@ -2,7 +2,7 @@
 // Các ràng buộc (min/max, tên field) lấy từ nodeSchema/fieldSchema trong lib/graph.ts; nhập sai thì ô tự kẹp lại.
 //
 // shortcut: skills nhập tay (phân cách dấu phẩy), chưa có danh sách chọn từ skill-catalog; thêm khi cần.
-// shortcut: chưa sửa provider/model từng node, fan-out (fanOutOver) và handoff (handoffFrom) trên đường nối; flow cũ có thì giữ nguyên.
+// shortcut: chưa có model dự phòng (fallback) và model theo tài khoản (chờ hagi-ledger); chưa sửa fan-out (fanOutOver) và handoff (handoffFrom) trên đường nối; flow cũ có thì giữ nguyên.
 import { useT } from "../use-t";
 import {
   FIELD_TYPES,
@@ -31,9 +31,12 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
   );
 }
 
-export function NodeAdvanced({ node, roles, onPatch }: { node: GraphNode; roles: Role[]; onPatch: (patch: Partial<GraphNode>) => void }) {
+export type ProviderOption = { id: string; name: string; models: { model: string; name: string }[] };
+
+export function NodeAdvanced({ node, roles, providers, onPatch }: { node: GraphNode; roles: Role[]; providers: ProviderOption[]; onPatch: (patch: Partial<GraphNode>) => void }) {
   const t = useT();
   const works = node.kind === "agent" || node.kind === "dialog";
+  const models = providers.find((p) => p.id === node.providerId)?.models ?? [];
   const setField = (i: number, patch: Partial<GraphField>) =>
     onPatch({ fields: node.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
   const addField = () => {
@@ -46,7 +49,7 @@ export function NodeAdvanced({ node, roles, onPatch }: { node: GraphNode; roles:
   if (!works) return null;
   return (
     <details>
-      <summary className="hagi-flow__muted">{t("Nâng cao (vai, skills, fields, giới hạn)", "Advanced (role, skills, fields, limits)")}</summary>
+      <summary className="hagi-flow__muted">{t("Nâng cao (vai, model, skills, fields, giới hạn)", "Advanced (role, model, skills, fields, limits)")}</summary>
       <div className="hagi-flowedit__card">
         <label className="hagi-flowedit__field">
           <span className="hagi-flow__muted">{t("Vai", "Role")}</span>
@@ -60,6 +63,29 @@ export function NodeAdvanced({ node, roles, onPatch }: { node: GraphNode; roles:
           <span className="hagi-flow__muted">{t("Instructions riêng của node (thêm sau instructions của vai)", "Node instructions (added after the role's)")}</span>
           <textarea className="hagi-flow__input" rows={3} value={node.instructions} onChange={(e) => onPatch({ instructions: e.target.value.slice(0, 8000) })} />
         </label>
+        <label className="hagi-flowedit__field">
+          <span className="hagi-flow__muted">Provider</span>
+          <select
+            className="hagi-flow__input"
+            value={node.providerId ?? ""}
+            // Đổi provider thì model cũ không còn hợp → xoá; bỏ chọn provider thì xoá cả hai (kế thừa).
+            onChange={(e) => onPatch({ providerId: e.target.value || null, model: "" })}
+          >
+            <option value="">{t("Kế thừa model của thread", "Inherit the thread's model")}</option>
+            {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {node.providerId && !providers.some((p) => p.id === node.providerId) ? <option value={node.providerId}>{node.providerId} ({t("không có trong danh sách", "not in the list")})</option> : null}
+          </select>
+        </label>
+        {node.providerId ? (
+          <label className="hagi-flowedit__field">
+            <span className="hagi-flow__muted">Model</span>
+            <select className="hagi-flow__input" value={node.model ?? ""} onChange={(e) => onPatch({ model: e.target.value })}>
+              <option value="">{t("— chọn model —", "— pick a model —")}</option>
+              {models.map((m) => <option key={m.model} value={m.model}>{m.name}</option>)}
+              {node.model && !models.some((m) => m.model === node.model) ? <option value={node.model}>{node.model} ({t("không có trong danh sách", "not in the list")})</option> : null}
+            </select>
+          </label>
+        ) : null}
         <label className="hagi-flowedit__field">
           <span className="hagi-flow__muted">{t("Skills (cách nhau bằng dấu phẩy, tối đa 8)", "Skills (comma separated, max 8)")}</span>
           <input

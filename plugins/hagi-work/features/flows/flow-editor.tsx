@@ -18,7 +18,7 @@ import {
   type GraphNode,
   type Role,
 } from "./lib/graph";
-import { EdgeConfig, NodeAdvanced } from "./node-config";
+import { EdgeConfig, NodeAdvanced, type ProviderOption } from "./node-config";
 import { useSettings } from "@get-bb/plugin-sdk/app";
 import { toLang } from "../../i18n";
 import { useT } from "../use-t";
@@ -33,6 +33,7 @@ export function FlowEditor({
   graph,
   projects,
   roles,
+  providers,
   resolve,
   onSave,
   onClose,
@@ -40,6 +41,7 @@ export function FlowEditor({
   graph: Graph;
   projects: ProjectOption[];
   roles: Role[];
+  providers: ProviderOption[];
   /** Tìm flow khác trong thư viện, để kiểm node subgraph. */
   resolve: (id: string) => Graph | null;
   /** Ném lỗi (Error.message) nếu server từ chối. */
@@ -223,7 +225,7 @@ export function FlowEditor({
                 <span className="hagi-flow__muted">Prompt</span>
                 <textarea className="hagi-flow__input" rows={5} value={selected.prompt} onChange={(e) => patchNode(selected.id, { prompt: e.target.value })} />
               </label>
-              <NodeAdvanced node={selected} roles={roles} onPatch={(patch) => patchNode(selected.id, patch)} />
+              <NodeAdvanced node={selected} roles={roles} providers={providers} onPatch={(patch) => patchNode(selected.id, patch)} />
             </>
           ) : null}
           <div className="hagi-flow__muted">{t("Đường đi ra", "Edges out")}</div>

@@ -189,6 +189,19 @@ export const rpcContract = defineRpcContract({
     input: z.null(),
     output: z.object({ projects: z.array(z.object({ id: z.string(), name: z.string() })) }),
   },
+  // hagi-work: ô chọn provider/model của node. Mỗi provider hỏi riêng (xem lib/model-check.ts).
+  listModels: {
+    input: z.null(),
+    output: z.object({
+      providers: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          models: z.array(z.object({ model: z.string(), name: z.string() })),
+        }),
+      ),
+    }),
+  },
   cloneTemplate: {
     input: z.object({ templateId: z.string(), id: z.string(), name: z.string() }),
     output: z.object({ graph: graphSchema }),
@@ -1778,6 +1791,18 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
     listProjects: async () => ({
       projects: (await bb.sdk.projects.list({ includePersonal: true })).map((p) => ({ id: p.id, name: p.name })),
     }),
+    listModels: async () => {
+      const providers = (await bb.sdk.providers.list()).filter((p) => p.available);
+      return {
+        providers: await Promise.all(
+          providers.map(async (p) => {
+            // Một provider lỗi không được làm hỏng cả danh sách: trả rỗng cho nó.
+            const models = await bb.sdk.providers.models({ providerId: p.id }).then((r) => r.models, () => []);
+            return { id: p.id, name: p.displayName, models: models.map((m) => ({ model: m.model, name: m.displayName })) };
+          }),
+        ),
+      };
+    },
     cloneTemplate: ({ templateId, id, name }) => {
       const template = TEMPLATES.find((entry) => entry.id === templateId);
       if (!template) throw new Error(`Unknown template ${templateId}`);
