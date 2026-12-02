@@ -11,6 +11,7 @@ import { getIssueState, listOpenIssues, setIssueState } from "./lib/github";
 import { issueDescription, pendingAction, planSync, statusAfterGithubClosed } from "./lib/reconcile";
 import { githubRepoOf } from "./lib/repo";
 import { groupEntries, overrideKey, parseOverrides, type Checkout, type Entry } from "./lib/checkouts";
+import { parseTokens, tokenFor } from "./lib/tokens";
 import { createStore, MIGRATIONS } from "./lib/store";
 import { MIGRATIONS as FLOW_MIGRATIONS } from "../flows/lib/store";
 
@@ -39,10 +40,10 @@ export function tasksSettings(l: Lang) {
     },
     githubToken: {
       type: "string",
-      label: pick(l, { vi: "Token GitHub", en: "GitHub token" }),
+      label: pick(l, { vi: "Token GitHub theo owner", en: "GitHub tokens by owner" }),
       description: pick(l, {
-        vi: "Token của tài khoản có quyền đọc/sửa issue ở các repo của project BB. Lưu kín trên máy, không hiện lại.",
-        en: "Token of an account that can read and edit issues in the projects' repos. Stored locally, never shown again.",
+        vi: "Mỗi dòng một owner, dạng owner=token (hoặc cách nhau bằng dấu chấm phẩy). Repo nào dùng token của owner đó. Lưu kín trên máy, không hiện lại.",
+        en: "One owner per line, as owner=token (or separated by semicolons). Each repo uses its owner's token. Stored locally, never shown again.",
       }),
       secret: true,
     },
@@ -72,7 +73,7 @@ const taskResult = z.discriminatedUnion("ok", [
 
 // Một lựa chọn trên bảng (project + repo) kèm project BB Tasks đã liên kết và các máy có folder chưa tìm ra repo.
 type Pair = Entry & { tracker: { id: string; name: string } | null; unmatched: string[] };
-type Target = { key: string; repo: string; trackerId: string };
+type Target = { key: string; repo: string; trackerId: string; token: string };
 
 // Repo của folder trên máy: discover mỗi máy một lần, nhớ 5 phút.
 // shortcut: đổi remote trên máy phải chờ hết 5 phút mới thấy, nâng lên khi có sự kiện từ máy.
@@ -151,12 +152,16 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
 
   async function doSync(): Promise<SyncSummary[]> {
     const cfg = await config();
-    const token = cfg.githubToken?.trim() ?? "";
-    if (!token) return [];
+    const tokens = parseTokens(cfg.githubToken);
+    if (!tokens.size) return [];
     const l = lang();
-    const targets: Target[] = (await loadPairs(cfg)).flatMap((p) => (p.repo && p.tracker ? [{ key: p.id, repo: p.repo, trackerId: p.tracker.id }] : []));
+    // Repo nào không có token của owner thì bỏ qua (không đồng bộ, không báo lỗi).
+    const targets: Target[] = (await loadPairs(cfg)).flatMap((p) => {
+      const token = tokenFor(tokens, p.repo);
+      return p.repo && p.tracker && token ? [{ key: p.id, repo: p.repo, trackerId: p.tracker.id, token }] : [];
+    });
     const out: SyncSummary[] = [];
-    for (const t of targets) out.push(await syncPair(t, token, l));
+    for (const t of targets) out.push(await syncPair(t, t.token, l));
     return out;
   }
 
@@ -245,7 +250,7 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
         id: p.id, name: p.projectName, repo: p.repo, linked: !!p.tracker, machines: p.machines, unmatched: p.unmatched,
       }));
       const base = {
-        hasToken: !!cfg.githubToken?.trim(),
+        hasToken: !!tokenFor(parseTokens(cfg.githubToken), selected?.repo ?? null),
         projects,
         selectedId: selected?.id ?? null,
         repo: selected?.repo ?? null,
@@ -276,8 +281,7 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
 
     tasks_sync: async () => {
       const l = lang();
-      const token = (await config()).githubToken?.trim() ?? "";
-      if (!token) return { ok: false, message: pick(l, { vi: "Chưa có token GitHub trong cài đặt.", en: "No GitHub token in settings yet." }) };
+      if (!parseTokens((await config()).githubToken).size) return { ok: false, message: pick(l, { vi: "Chưa có token GitHub trong cài đặt.", en: "No GitHub token in settings yet." }) };
       const results = await sync();
       if (!results.length) {
         return { ok: false, message: pick(l, { vi: "Chưa project nào vừa có repo GitHub vừa liên kết BB Tasks.", en: "No project has both a GitHub repo and a linked BB Tasks project." }) };
@@ -297,8 +301,8 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
     tasks_github: async ({ taskId, action }) => {
       const cfg = await config();
       const l = lang();
-      const token = cfg.githubToken?.trim() ?? "";
       const link = store.linkByTask(taskId);
+      const token = link ? tokenFor(parseTokens(cfg.githubToken), link.repo) : null;
       if (!link || !token) {
         return { ok: false, message: pick(l, { vi: "Việc này chưa gắn issue GitHub, hoặc chưa có token.", en: "This task has no GitHub issue, or no token is set." }) };
       }
