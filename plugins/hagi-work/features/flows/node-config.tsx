@@ -1,0 +1,169 @@
+// Trình sửa flow, phần (b): cấu hình đầy đủ cho node và đường nối. Dùng bởi flow-editor.tsx.
+// Các ràng buộc (min/max, tên field) lấy từ nodeSchema/fieldSchema trong lib/graph.ts; nhập sai thì ô tự kẹp lại.
+//
+// shortcut: skills nhập tay (phân cách dấu phẩy), chưa có danh sách chọn từ skill-catalog; thêm khi cần.
+// shortcut: chưa sửa provider/model từng node, fan-out (fanOutOver) và handoff (handoffFrom) trên đường nối; flow cũ có thì giữ nguyên.
+import { useT } from "../use-t";
+import {
+  FIELD_TYPES,
+  ROUTING_MODES,
+  type ConditionOp,
+  type GraphEdge,
+  type GraphField,
+  type GraphNode,
+} from "./lib/graph";
+
+/** Số nguyên trong [min, max]; ô trống hoặc chữ thì giữ giá trị cũ. */
+const clampInt = (raw: string, min: number, max: number, keep: number) => {
+  const n = Math.trunc(Number(raw));
+  return raw.trim() === "" || !Number.isFinite(n) ? keep : Math.min(max, Math.max(min, n));
+};
+
+const splitList = (raw: string) => raw.split(",").map((s) => s.trim()).filter(Boolean);
+
+function NumberField({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
+  return (
+    <label className="hagi-flowedit__field">
+      <span className="hagi-flow__muted">{label}</span>
+      <input className="hagi-flow__input" type="number" min={min} max={max} value={value} onChange={(e) => onChange(clampInt(e.target.value, min, max, value))} />
+    </label>
+  );
+}
+
+export function NodeAdvanced({ node, onPatch }: { node: GraphNode; onPatch: (patch: Partial<GraphNode>) => void }) {
+  const t = useT();
+  const works = node.kind === "agent" || node.kind === "dialog";
+  const setField = (i: number, patch: Partial<GraphField>) =>
+    onPatch({ fields: node.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
+  const addField = () => {
+    let n = node.fields.length + 1;
+    while (node.fields.some((f) => f.name === `field${n}`)) n += 1;
+    onPatch({ fields: [...node.fields, { name: `field${n}`, type: "string", options: [], description: "" }] });
+  };
+
+  // Note/human/subgraph không chạy worker: các ô dưới đây vô nghĩa với chúng.
+  if (!works) return null;
+  return (
+    <details>
+      <summary className="hagi-flow__muted">{t("Nâng cao (skills, fields, giới hạn)", "Advanced (skills, fields, limits)")}</summary>
+      <div className="hagi-flowedit__card">
+        <label className="hagi-flowedit__field">
+          <span className="hagi-flow__muted">{t("Skills (cách nhau bằng dấu phẩy, tối đa 8)", "Skills (comma separated, max 8)")}</span>
+          <input
+            className="hagi-flow__input"
+            defaultValue={node.skills.join(", ")}
+            key={node.id}
+            onBlur={(e) => onPatch({ skills: splitList(e.target.value).slice(0, 8) })}
+          />
+        </label>
+
+        <div className="hagi-flowedit__grid">
+          <NumberField label={t("Số lần tối đa vào node", "Max visits")} value={node.maxVisits} min={1} max={50} onChange={(n) => onPatch({ maxVisits: n })} />
+          <NumberField label={t("Số lần thử lại", "Attempts")} value={node.maxAttempts} min={1} max={5} onChange={(n) => onPatch({ maxAttempts: n })} />
+          {node.kind === "dialog" ? (
+            <NumberField label={t("Số lượt hỏi tối đa", "Max turns")} value={node.maxTurns} min={1} max={50} onChange={(n) => onPatch({ maxTurns: n })} />
+          ) : null}
+        </div>
+
+        <label className="hagi-flowedit__field">
+          <span className="hagi-flow__muted">{t("Khi node thất bại", "When the node fails")}</span>
+          <select className="hagi-flow__input" value={node.onError} onChange={(e) => onPatch({ onError: e.target.value as GraphNode["onError"] })}>
+            <option value="stop">{t("Dừng run", "Stop the run")}</option>
+            <option value="route">{t("Cho đi tiếp (cần đường điều kiện “thất bại”)", "Route on (needs a “failed” edge)")}</option>
+          </select>
+        </label>
+
+        <label className="hagi-flowedit__field">
+          <span className="hagi-flow__muted">{t("Chọn đường đi ra", "Pick outgoing edges")}</span>
+          <select className="hagi-flow__input" value={node.routing} onChange={(e) => onPatch({ routing: e.target.value as (typeof ROUTING_MODES)[number] })}>
+            <option value="first">{t("Đường đầu tiên khớp điều kiện", "First matching edge")}</option>
+            <option value="every">{t("Mọi đường khớp (chạy song song)", "Every matching edge (parallel)")}</option>
+          </select>
+        </label>
+
+        <div className="hagi-flow__muted">{t("Fields kết quả (agent trả lời theo JSON)", "Result fields (agent answers as JSON)")}</div>
+        {node.fields.map((f, i) => (
+          <div key={i} className="hagi-flowedit__card">
+            <div className="hagi-flowedit__edge">
+              <input className="hagi-flow__input" value={f.name} aria-label={t("Tên field", "Field name")} onChange={(e) => setField(i, { name: e.target.value })} />
+              <select className="hagi-flow__input" value={f.type} aria-label={t("Kiểu", "Type")} onChange={(e) => setField(i, { type: e.target.value as GraphField["type"] })}>
+                {FIELD_TYPES.map((ty) => <option key={ty} value={ty}>{ty}</option>)}
+              </select>
+              <button type="button" className="hagi-flow__btn hagi-flow__btn--danger" onClick={() => onPatch({ fields: node.fields.filter((_, j) => j !== i) })}>
+                {t("Xoá", "Remove")}
+              </button>
+            </div>
+            {f.type === "enum" ? (
+              <input
+                className="hagi-flow__input"
+                key={`${node.id}-${i}`}
+                defaultValue={f.options.join(", ")}
+                placeholder={t("Các giá trị, cách nhau bằng dấu phẩy", "Values, comma separated")}
+                onBlur={(e) => setField(i, { options: splitList(e.target.value).slice(0, 20) })}
+              />
+            ) : null}
+            <input className="hagi-flow__input" value={f.description} placeholder={t("Mô tả ngắn", "Short description")} onChange={(e) => setField(i, { description: e.target.value.slice(0, 200) })} />
+          </div>
+        ))}
+        <div>
+          <button type="button" className="hagi-flow__btn" disabled={node.fields.length >= 12} onClick={addField}>{t("＋ Thêm field", "＋ Add field")}</button>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+const NEEDS_VALUE: ConditionOp[] = ["contains", "notContains", "equals", "matches", "visitsBelow"];
+const NODE_KEY: ConditionOp[] = ["visitsBelow", "failed", "succeeded"];
+
+/** Điều kiện + nhãn của một đường đi ra. `when: null` = không điều kiện. */
+export function EdgeConfig({ edge, onPatch }: { edge: GraphEdge; onPatch: (patch: Partial<GraphEdge>) => void }) {
+  const t = useT();
+  const when = edge.when;
+  const setWhen = (patch: Partial<NonNullable<GraphEdge["when"]>>) =>
+    onPatch({ when: { source: "output", key: "", op: "contains", value: "", ...when, ...patch } });
+  const op = when?.op ?? "";
+  const nodeKey = NODE_KEY.includes(op as ConditionOp);
+
+  const OPS: Array<[ConditionOp | "", string, string]> = [
+    ["", "Không điều kiện", "No condition"],
+    ["contains", "chứa chữ", "contains"],
+    ["notContains", "không chứa chữ", "does not contain"],
+    ["equals", "bằng", "equals"],
+    ["matches", "khớp regex", "matches regex"],
+    ["visitsBelow", "node đã vào ít hơn N lần", "node visited fewer than N times"],
+    ["failed", "node thất bại", "node failed"],
+    ["succeeded", "node thành công", "node succeeded"],
+  ];
+
+  return (
+    <div className="hagi-flowedit__grid">
+      <select
+        className="hagi-flow__input"
+        value={op}
+        aria-label={t("Điều kiện", "Condition")}
+        onChange={(e) => (e.target.value === "" ? onPatch({ when: null }) : setWhen({ op: e.target.value as ConditionOp }))}
+      >
+        {OPS.map(([v, vi, en]) => <option key={v} value={v}>{t(vi, en)}</option>)}
+      </select>
+      {when && op !== "always" && !nodeKey ? (
+        <select className="hagi-flow__input" value={when.source} aria-label={t("Đọc từ", "Read from")} onChange={(e) => setWhen({ source: e.target.value as "output" | "field" })}>
+          <option value="output">{t("văn bản kết quả", "result text")}</option>
+          <option value="field">field</option>
+        </select>
+      ) : null}
+      {when && op !== "always" ? (
+        <input
+          className="hagi-flow__input"
+          value={when.key}
+          placeholder={nodeKey ? t("id node (trống = node nguồn)", "node id (empty = source node)") : when.source === "field" ? t("tên field hoặc node.field", "field or node.field") : t("id node (trống = node nguồn)", "node id (empty = source node)")}
+          onChange={(e) => setWhen({ key: e.target.value.slice(0, 64) })}
+        />
+      ) : null}
+      {when && NEEDS_VALUE.includes(op as ConditionOp) ? (
+        <input className="hagi-flow__input" value={when.value} placeholder={op === "visitsBelow" ? "N" : t("giá trị", "value")} onChange={(e) => setWhen({ value: e.target.value.slice(0, 500) })} />
+      ) : null}
+      <input className="hagi-flow__input" value={edge.label} placeholder={t("Nhãn đường (tuỳ chọn)", "Edge label (optional)")} onChange={(e) => onPatch({ label: e.target.value.slice(0, 60) })} />
+    </div>
+  );
+}

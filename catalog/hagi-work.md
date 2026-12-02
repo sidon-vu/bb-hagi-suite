@@ -21,7 +21,7 @@ Trạng thái: `dự kiến` · `đang làm` · `xong` · `bỏ`.
 | Tính năng | Khóa công tắc | Trạng thái | Lấy ý từ plugin | Ghi chú |
 |---|---|---|---|---|
 | Canvas — xem hoạt động mọi thread + run flow | `canvas` | kế hoạch (sau trình vẽ) | bb-canvas của sajov (chép code, MIT) | Cây dự án → thread → lượt → tool → agent con, trạng thái trực tiếp |
-| Flow — luồng chạy theo bước (giai đoạn 1 xong: server + thẻ run + banner) | `flows` | đang làm | Graph Studio (chép code, MIT) | Bộ chạy LangGraph, cổng duyệt trong chat + banner trên ô soạn, thẻ run `::graph-run`, tool `hagi_flow_*`, lệnh `bb hagi-flow`, flow theo dự án (`projectId`). Giai đoạn 2: sơ đồ trong thẻ run, trang Flow, trình sửa kéo thả bản gọn (3a: kéo node, nối đường, thêm/xoá node, đổi nhãn/loại/prompt, chọn dự án, lưu; code xong, chưa cài). Chưa có: bảng cấu hình node đầy đủ (3b), vai. Bật/tắt cần `bb plugin reload` |
+| Flow — luồng chạy theo bước (giai đoạn 1 xong: server + thẻ run + banner) | `flows` | đang làm | Graph Studio (chép code, MIT) | Bộ chạy LangGraph, cổng duyệt trong chat + banner trên ô soạn, thẻ run `::graph-run`, tool `hagi_flow_*`, lệnh `bb hagi-flow`, flow theo dự án (`projectId`). Giai đoạn 2: sơ đồ trong thẻ run, trang Flow, trình sửa kéo thả bản gọn (3a: kéo node, nối đường, thêm/xoá node, đổi nhãn/loại/prompt, chọn dự án, lưu; đã cài và thử ok. 3b: bảng "Nâng cao" của node: skills, fields, routing, onError, giới hạn; điều kiện + nhãn trên từng đường nối; code xong, chưa cài). Chưa có: sửa provider/model từng node, fan-out/handoff trên đường nối, chọn skill từ danh sách, vai. Bật/tắt cần `bb plugin reload` |
 
 ### Plugin tham khảo (88, tạo ngày 2026-11-19 từ `bb plugin search`)
 

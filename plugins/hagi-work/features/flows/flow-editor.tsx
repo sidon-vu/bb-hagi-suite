@@ -10,11 +10,14 @@ import {
   END_NODE,
   START_NODE,
   edgeSchema,
+  graphSchema,
   nodeSchema,
   validateGraph,
   type Graph,
+  type GraphEdge,
   type GraphNode,
 } from "./lib/graph";
+import { EdgeConfig, NodeAdvanced } from "./node-config";
 import { useT } from "../use-t";
 
 // member/subgraph chưa có cấu hình trong phần (a): chỉ tạo được 4 loại này; node cũ giữ nguyên loại.
@@ -48,6 +51,11 @@ export function FlowEditor({
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(graph), [draft, graph]);
   const problems = useMemo(() => validateGraph(draft, resolve), [draft, resolve]);
+  // Ô nhập đã kẹp số, nhưng tên field sai mẫu thì schema vẫn từ chối: báo sớm thay vì để server báo lúc lưu.
+  const schemaIssue = useMemo(() => {
+    const r = graphSchema.safeParse(draft);
+    return r.success ? null : `${r.error.issues[0]!.path.join(".")}: ${r.error.issues[0]!.message}`;
+  }, [draft]);
   const blocking = problems.filter((p) => p.level === "error");
 
   // Kéo node bắn nhiều lần: mỗi thay đổi một bước hoàn tác là đủ dùng.
@@ -108,6 +116,9 @@ export function FlowEditor({
     });
     setSelectedId(id);
   };
+
+  const patchEdge = (index: number, patch: Partial<GraphEdge>) =>
+    change((g) => ({ ...g, edges: g.edges.map((e, i) => (i === index ? { ...e, ...patch } : e)) }));
 
   const removeEdge = (index: number) => change((g) => ({ ...g, edges: g.edges.filter((_, i) => i !== index) }));
 
@@ -206,14 +217,18 @@ export function FlowEditor({
                 <span className="hagi-flow__muted">Prompt</span>
                 <textarea className="hagi-flow__input" rows={5} value={selected.prompt} onChange={(e) => patchNode(selected.id, { prompt: e.target.value })} />
               </label>
+              <NodeAdvanced node={selected} onPatch={(patch) => patchNode(selected.id, patch)} />
             </>
           ) : null}
           <div className="hagi-flow__muted">{t("Đường đi ra", "Edges out")}</div>
           {selectedEdges.length === 0 ? <div className="hagi-flow__muted">{t("Chưa có — kéo từ chấm dưới node.", "None — drag from the dot under the node.")}</div> : null}
           {selectedEdges.map(({ edge, index }) => (
-            <div key={index} className="hagi-flowedit__edge">
-              <span className="hagi-flow__truncate">→ {label(edge.to)}{edge.when ? ` (${t("có điều kiện", "conditional")})` : ""}</span>
-              <button type="button" className="hagi-flow__btn hagi-flow__btn--danger" onClick={() => removeEdge(index)}>{t("Xoá đường", "Remove edge")}</button>
+            <div key={index} className="hagi-flowedit__card">
+              <div className="hagi-flowedit__edge">
+                <span className="hagi-flow__truncate">→ {label(edge.to)}{edge.when ? ` (${t("có điều kiện", "conditional")})` : ""}</span>
+                <button type="button" className="hagi-flow__btn hagi-flow__btn--danger" onClick={() => removeEdge(index)}>{t("Xoá đường", "Remove edge")}</button>
+              </div>
+              <EdgeConfig edge={edge} onPatch={(patch) => patchEdge(index, patch)} />
             </div>
           ))}
           {selected ? (
@@ -231,10 +246,11 @@ export function FlowEditor({
           {p.level === "error" ? "✗ " : "⚠ "}{p.message}
         </p>
       ))}
+      {schemaIssue ? <p className="hagi-flow__error">✗ {schemaIssue}</p> : null}
       {error ? <p className="hagi-flow__error">{error}</p> : null}
 
       <div className="hagi-flowpage__actions">
-        <button type="button" className="hagi-flow__btn hagi-flow__btn--primary" disabled={saving || !dirty || blocking.length > 0 || !draft.name.trim()} onClick={save}>
+        <button type="button" className="hagi-flow__btn hagi-flow__btn--primary" disabled={saving || !dirty || blocking.length > 0 || schemaIssue !== null || !draft.name.trim()} onClick={save}>
           {saving ? t("Đang lưu…", "Saving…") : t("Lưu", "Save")}
         </button>
         <button type="button" className="hagi-flow__btn" onClick={leave}>

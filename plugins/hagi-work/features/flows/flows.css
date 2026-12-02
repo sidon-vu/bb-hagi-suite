@@ -121,4 +121,5 @@
 .hagi-flowedit__card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
 .hagi-flowedit__field { display: flex; flex-direction: column; gap: 2px; }
 .hagi-flowedit__field textarea { resize: vertical; font-family: inherit; }
+.hagi-flowedit__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
 .hagi-flowedit__edge { display: flex; align-items: center; gap: 8px; min-width: 0; }
