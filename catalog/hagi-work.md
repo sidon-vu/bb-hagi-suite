@@ -5,6 +5,7 @@ Tasks, workflow, ghi chú, memory, skill, prompt; xem agent đã làm gì (trace
 Gộp ngày 2026-12-01 từ: `hagi-tasks-memory`, `hagi-agent-insight`. Mỗi phần dưới giữ nguyên bảng của catalog cũ.
 
 ## Quyết định đã chốt
+- 2026-12-02 — Fan-out/handoff trên đường nối: ô "Kiểu đường" (thường / fan-out / handoff) + ô chọn field của node nguồn trong `EdgeConfig`; chỉ làm giao diện, runtime và `validateGraph` đã có từ graph-studio
 - 2026-12-02 — Model từng node: ô Provider + Model trong "Nâng cao" của node (RPC `listModels`, hỏi từng provider vì `providers.models` không kèm `providerId` chỉ trả provider mặc định); bỏ chọn provider = kế thừa model thread. Model dự phòng + model theo tài khoản để sau (chờ hagi-ledger)
 - 2026-12-02 — Vai (role): lưu riêng bảng `roles` (id, tên, instructions, `projectId` null = chung); node chỉ giữ `roleId` + `instructions` riêng, ghép vào lời nhắc theo thứ tự skill → vai → node → prompt. Vai được tra lúc node chạy (không chụp lại vào run) nên sửa vai thì mọi node đổi theo. Model/quyền của vai để giai đoạn 3.
 - 2026-12-01 — Luồng chạy theo bước: gộp `graph-studio` (sajov/bb-plugins, MIT) vào `hagi-work` thành `features/flows/`, **giữ cả trình vẽ kéo thả** (`@xyflow/react`). Ngoại lệ có chủ ý của luật "thư viện canvas nặng → tách". Flow riêng từng dự án; mỗi node có cấu hình, instructions, model mặc định + fallback, chọn model theo tài khoản (cần hagi-ledger). Chi tiết: `plugins/hagi-work/SPEC.md`.

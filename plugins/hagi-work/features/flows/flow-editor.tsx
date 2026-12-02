@@ -233,10 +233,10 @@ export function FlowEditor({
           {selectedEdges.map(({ edge, index }) => (
             <div key={index} className="hagi-flowedit__card">
               <div className="hagi-flowedit__edge">
-                <span className="hagi-flow__truncate">→ {label(edge.to)}{edge.when ? ` (${t("có điều kiện", "conditional")})` : ""}</span>
+                <span className="hagi-flow__truncate">→ {label(edge.to)}{edge.when ? ` (${t("có điều kiện", "conditional")})` : ""}{edge.fanOutOver ? " (fan-out)" : ""}{edge.handoffFrom ? " (handoff)" : ""}</span>
                 <button type="button" className="hagi-flow__btn hagi-flow__btn--danger" onClick={() => removeEdge(index)}>{t("Xoá đường", "Remove edge")}</button>
               </div>
-              <EdgeConfig edge={edge} onPatch={(patch) => patchEdge(index, patch)} />
+              <EdgeConfig edge={edge} source={selected} onPatch={(patch) => patchEdge(index, patch)} />
             </div>
           ))}
           {selected ? (

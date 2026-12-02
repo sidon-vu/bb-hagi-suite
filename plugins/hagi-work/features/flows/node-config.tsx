@@ -2,7 +2,7 @@
 // Các ràng buộc (min/max, tên field) lấy từ nodeSchema/fieldSchema trong lib/graph.ts; nhập sai thì ô tự kẹp lại.
 //
 // shortcut: skills nhập tay (phân cách dấu phẩy), chưa có danh sách chọn từ skill-catalog; thêm khi cần.
-// shortcut: chưa có model dự phòng (fallback) và model theo tài khoản (chờ hagi-ledger); chưa sửa fan-out (fanOutOver) và handoff (handoffFrom) trên đường nối; flow cũ có thì giữ nguyên.
+// shortcut: chưa có model dự phòng (fallback) và model theo tài khoản (chờ hagi-ledger); fan-out/handoff chỉ gợi ý field của node nguồn (khoá dạng "node.field" của flow cũ vẫn giữ); thêm khi cần.
 import { useT } from "../use-t";
 import {
   FIELD_TYPES,
@@ -156,8 +156,19 @@ const NEEDS_VALUE: ConditionOp[] = ["contains", "notContains", "equals", "matche
 const NODE_KEY: ConditionOp[] = ["visitsBelow", "failed", "succeeded"];
 
 /** Điều kiện + nhãn của một đường đi ra. `when: null` = không điều kiện. */
-export function EdgeConfig({ edge, onPatch }: { edge: GraphEdge; onPatch: (patch: Partial<GraphEdge>) => void }) {
+export function EdgeConfig({ edge, source, onPatch }: { edge: GraphEdge; source: GraphNode | null; onPatch: (patch: Partial<GraphEdge>) => void }) {
   const t = useT();
+  // Khoá fan-out/handoff là tên field của node nguồn (hoặc "node.field"). Chỉ gợi ý field của node nguồn.
+  const mode = edge.handoffFrom ? "handoff" : edge.fanOutOver ? "fanout" : "plain";
+  const key = edge.handoffFrom || edge.fanOutOver;
+  const listFields = (source?.fields ?? []).filter((f) => f.type === "list");
+  const pickFields = (source?.fields ?? []).filter((f) => f.type === "enum" || f.type === "string");
+  const candidates = mode === "handoff" ? pickFields : listFields;
+  const setMode = (next: string) => {
+    if (next === "plain") return onPatch({ fanOutOver: "", handoffFrom: "" });
+    if (next === "fanout") return onPatch({ fanOutOver: listFields[0]?.name ?? "", handoffFrom: "", when: null });
+    onPatch({ handoffFrom: pickFields[0]?.name ?? "", fanOutOver: "" });
+  };
   const when = edge.when;
   const setWhen = (patch: Partial<NonNullable<GraphEdge["when"]>>) =>
     onPatch({ when: { source: "output", key: "", op: "contains", value: "", ...when, ...patch } });
@@ -177,9 +188,30 @@ export function EdgeConfig({ edge, onPatch }: { edge: GraphEdge; onPatch: (patch
 
   return (
     <div className="hagi-flowedit__grid">
+      <select className="hagi-flow__input" value={mode} aria-label={t("Kiểu đường", "Edge kind")} onChange={(e) => setMode(e.target.value)}>
+        <option value="plain">{t("Đường thường", "Plain edge")}</option>
+        <option value="fanout" disabled={listFields.length === 0 && mode !== "fanout"}>
+          {t("Fan-out: chạy node đích mỗi phần tử một lần", "Fan-out: run the target once per item")}{listFields.length === 0 ? ` — ${t("cần field kiểu list ở node nguồn", "needs a list field on the source")}` : ""}
+        </option>
+        <option value="handoff" disabled={pickFields.length === 0 && mode !== "handoff"}>
+          {t("Handoff: field quyết định node kế", "Handoff: a field picks the next node")}{pickFields.length === 0 ? ` — ${t("cần field enum/string ở node nguồn", "needs an enum/string field on the source")}` : ""}
+        </option>
+      </select>
+      {mode !== "plain" ? (
+        <select
+          className="hagi-flow__input"
+          value={key}
+          aria-label={mode === "fanout" ? t("Field list", "List field") : t("Field chọn đích", "Target field")}
+          onChange={(e) => onPatch(mode === "fanout" ? { fanOutOver: e.target.value } : { handoffFrom: e.target.value })}
+        >
+          {candidates.map((f) => <option key={f.name} value={f.name}>{f.name}</option>)}
+          {!candidates.some((f) => f.name === key) ? <option value={key}>{key}</option> : null}
+        </select>
+      ) : null}
       <select
         className="hagi-flow__input"
         value={op}
+        disabled={mode === "fanout"}
         aria-label={t("Điều kiện", "Condition")}
         onChange={(e) => (e.target.value === "" ? onPatch({ when: null }) : setWhen({ op: e.target.value as ConditionOp }))}
       >
