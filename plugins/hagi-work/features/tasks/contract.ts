@@ -33,12 +33,29 @@ const summary = z.object({
 });
 export type SyncSummary = z.infer<typeof summary>;
 
+/**
+ * Một lựa chọn trong ô chọn = một project BB + một repo (repo null = chỉ việc BB).
+ * machines: các máy có folder của lựa chọn này; unmatched: máy có folder của project mà chưa tìm ra repo (cần khai tay).
+ * linked: đã liên kết project BB Tasks.
+ */
+export const projectOption = z.object({
+  id: z.string(),
+  name: z.string(),
+  repo: z.string().nullable(),
+  linked: z.boolean(),
+  machines: z.array(z.string()),
+  unmatched: z.array(z.string()),
+});
+export type ProjectOption = z.infer<typeof projectOption>;
+
+export const stateInput = z.object({ optionId: z.string().nullable() });
+
 export const stateSchema = z.object({
-  configured: z.boolean(),
-  repo: z.string(),
-  prefix: z.string(),
   hasToken: z.boolean(),
-  projectFound: z.boolean(),
+  projects: z.array(projectOption),
+  selectedId: z.string().nullable(),
+  repo: z.string().nullable(),
+  tracker: z.string().nullable(),
   rows: z.array(rowSchema),
   last: summary.nullable(),
 });

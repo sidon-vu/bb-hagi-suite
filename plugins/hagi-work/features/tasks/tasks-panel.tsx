@@ -1,8 +1,8 @@
-// Trang "Việc" ở thanh trái: bảng theo trạng thái, đồng bộ hai chiều với issue GitHub.
+// Trang "Việc" ở thanh trái: chọn project BB; project có repo GitHub thì đồng bộ hai chiều với issue.
 // Đổi trạng thái trong BB không đóng issue. Đóng/mở issue trên GitHub phải bấm hai lần để xác nhận.
 import { useCallback, useEffect, useState } from "react";
 import { useRealtime, useRpc, useSettings, type PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
-import { REALTIME, TASK_STATUSES, type TaskRow, type TaskStatusName, type TasksState } from "./contract";
+import { REALTIME, TASK_STATUSES, type TaskStatusName, type TasksState } from "./contract";
 import type { rpcContract } from "./rpc";
 import { useT } from "../use-t";
 
@@ -23,6 +23,8 @@ export function TasksPanel(_props: PluginNavPanelProps) {
   const t = useT();
   const on = useSettings().values?.tasks === true;
   const rpc = useRpc<typeof rpcContract>();
+  // Lựa chọn (project + repo) đang chọn; null = để plugin chọn mặc định.
+  const [optionId, setOptionId] = useState<string | null>(null);
   const [state, setState] = useState<TasksState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,8 +33,8 @@ export function TasksPanel(_props: PluginNavPanelProps) {
 
   const refetch = useCallback(() => {
     if (!on) return;
-    rpc.call("tasks_state", null).then(setState, (e) => setError(String(e?.message ?? e)));
-  }, [rpc, on]);
+    rpc.call("tasks_state", { optionId }).then(setState, (e) => setError(String(e?.message ?? e)));
+  }, [rpc, on, optionId]);
   useEffect(refetch, [refetch]);
   useRealtime(REALTIME, refetch);
 
@@ -54,41 +56,50 @@ export function TasksPanel(_props: PluginNavPanelProps) {
   if (!on) return <div className="hagi-tasks"><p className="hagi-flow__muted">{t("Việc đang tắt trong cài đặt hagi-work.", "Tasks are off in hagi-work settings.")}</p></div>;
   if (!state) return <div className="hagi-tasks"><p className="hagi-flow__muted">{error ?? t("Đang tải…", "Loading…")}</p></div>;
 
-  const last = state.last;
   const head = (
     <div className="hagi-tasks__head">
-      <span className="hagi-flow__name">{t("Việc", "Tasks")}{state.prefix ? ` · ${state.prefix}` : ""}</span>
-      <span className="hagi-flow__muted">{state.repo}</span>
-      <button type="button" className="hagi-flow__btn hagi-flow__btn--primary" disabled={busy || !state.configured} onClick={() => run(() => rpc.call("tasks_sync", null))}>
+      {state.projects.length ? (
+        <select aria-label={t("Project", "Project")} value={state.selectedId ?? ""} disabled={busy} onChange={(e) => setOptionId(e.target.value)}>
+          {state.projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name} · {p.repo ?? t("chỉ việc BB", "BB tasks only")}{p.machines.length ? ` · ${p.machines.join(", ")}` : ""}
+            </option>
+          ))}
+        </select>
+      ) : null}
+      {state.repo ? <span className="hagi-flow__muted">{state.repo}</span> : null}
+      <button type="button" className="hagi-flow__btn hagi-flow__btn--primary" disabled={busy || !state.hasToken} onClick={() => run(() => rpc.call("tasks_sync", null))}>
         {t("Đồng bộ ngay", "Sync now")}
       </button>
     </div>
   );
-  const status = last ? (
-    <p className={last.ok ? "hagi-flow__muted" : "hagi-flow__error"}>
-      {t("Lần đồng bộ cuối", "Last sync")}: {new Date(last.at).toLocaleString()} — {last.message}
-      {last.ok ? ` (${t("tạo", "created")} ${last.created}, ${t("cập nhật", "updated")} ${last.updated}, ${t("đóng", "closed")} ${last.closed}, ${t("mở lại", "reopened")} ${last.reopened})` : ""}
+
+  const selected = state.projects.find((p) => p.id === state.selectedId);
+  const notes: string[] = [];
+  if (!state.projects.length) notes.push(t("Chưa có project BB nào.", "No BB project yet."));
+  if (selected?.unmatched.length) {
+    notes.push(t(
+      `Máy ${selected.unmatched.join(", ")} có folder của project này nhưng chưa tìm ra repo. Khai tay trong cài đặt hagi-work, ô "Khai tay repo": ${selected.name} @ tên-máy = owner/repo.`,
+      `Machine ${selected.unmatched.join(", ")} has this project's folder but no repo was found. Set it by hand in hagi-work settings, field "Manual repo": ${selected.name} @ machine-name = owner/repo.`,
+    ));
+  }
+  if (state.selectedId && !state.repo) notes.push(t("Chưa ghép được repo GitHub cho lựa chọn này, chỉ hiện việc BB.", "No GitHub repo matched for this choice, so only BB tasks show."));
+  if (state.selectedId && !state.tracker) notes.push(t("Project này chưa liên kết project BB Tasks. Trong BB Tasks, sửa project và liên kết BB project này.", "No BB Tasks project is linked to this project yet. In BB Tasks, edit the project and link this BB project."));
+  if (state.repo && !state.hasToken) notes.push(t("Chưa có token GitHub: điền trong cài đặt hagi-work.", "No GitHub token yet: fill it in hagi-work settings."));
+
+  const last = state.last;
+  const status = state.repo ? (
+    <p className={last?.ok === false ? "hagi-flow__error" : "hagi-flow__muted"}>
+      {last ? (
+        <>
+          {t("Lần đồng bộ cuối", "Last sync")}: {new Date(last.at).toLocaleString()} — {last.message}
+          {last.ok ? ` (${t("tạo", "created")} ${last.created}, ${t("cập nhật", "updated")} ${last.updated}, ${t("đóng", "closed")} ${last.closed}, ${t("mở lại", "reopened")} ${last.reopened})` : ""}
+        </>
+      ) : t("Chưa đồng bộ lần nào. Tự chạy mỗi 10 phút.", "Not synced yet. Runs every 10 minutes.")}
     </p>
-  ) : <p className="hagi-flow__muted">{t("Chưa đồng bộ lần nào. Tự chạy mỗi 10 phút.", "Not synced yet. Runs every 10 minutes.")}</p>;
+  ) : null;
 
-  if (!state.configured) {
-    return (
-      <div className="hagi-tasks">
-        {head}
-        <p>{t("Chưa đủ cài đặt: điền Repo GitHub, Token GitHub và Prefix tracker project trong cài đặt hagi-work.", "Settings incomplete: fill GitHub repo, GitHub token and tracker project prefix in hagi-work settings.")}</p>
-      </div>
-    );
-  }
-  if (!state.projectFound) {
-    return (
-      <div className="hagi-tasks">
-        {head}
-        <p>{t(`Chưa có project ${state.prefix} trong BB Tasks. Tạo project đó trước, rồi bấm Đồng bộ ngay.`, `No ${state.prefix} project in BB Tasks yet. Create it first, then press Sync now.`)}</p>
-      </div>
-    );
-  }
-
-  const card = (r: TaskRow) => {
+  const card = (r: TasksState["rows"][number]) => {
     const pending = r.pending;
     return (
       <article key={r.id} className="hagi-tasks__card">
@@ -120,6 +131,7 @@ export function TasksPanel(_props: PluginNavPanelProps) {
   return (
     <div className="hagi-tasks">
       {head}
+      {notes.map((n) => <p key={n} className="hagi-flow__muted">{n}</p>)}
       {status}
       {error ? <p className="hagi-flow__error">{error}</p> : null}
       <div className="hagi-tasks__board">

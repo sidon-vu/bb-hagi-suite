@@ -1,17 +1,20 @@
-// Việc: đồng bộ hai chiều GitHub Issues (đang mở) ↔ BB Tasks của một tracker project.
-// Mọi việc đọc/ghi task đi qua RPC của plugin `tasks` có sẵn (bb.sdk.plugins.callRpc), không có kho riêng.
+// Việc: đồng bộ hai chiều GitHub Issues (đang mở) ↔ BB Tasks.
+// Repo của mỗi checkout (máy + folder) lấy từ `experimental_discoverRepos` của máy đó; máy không tìm thấy folder thì dùng cài đặt tay.
+// Project BB Tasks = project đã liên kết với BB project đó. Mọi việc đọc/ghi đi qua RPC của plugin `tasks` có sẵn.
 // Quy tắc xung đột: GitHub thắng. Đóng/mở issue từ BB chỉ khi người dùng bấm xác nhận (tasks_github).
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { pick, type Lang } from "../../i18n";
-import { REALTIME, TASK_STATUSES, type SyncSummary } from "./contract";
+import { REALTIME, TASK_STATUSES, type ProjectOption, type SyncSummary } from "./contract";
 import { rpcContract } from "./rpc";
 import { getIssueState, listOpenIssues, setIssueState } from "./lib/github";
 import { issueDescription, pendingAction, planSync, statusAfterGithubClosed } from "./lib/reconcile";
+import { githubRepoOf } from "./lib/repo";
+import { groupEntries, overrideKey, parseOverrides, type Checkout, type Entry } from "./lib/checkouts";
 import { createStore, MIGRATIONS } from "./lib/store";
 import { MIGRATIONS as FLOW_MIGRATIONS } from "../flows/lib/store";
 
-export type TasksConfig = { tasks: boolean; githubRepo: string; githubToken?: string; taskProject: string };
+export type TasksConfig = { tasks: boolean; githubToken?: string; repoOverrides?: string };
 
 /** Cài đặt của tính năng. Trả về mô tả để server.ts gộp chung một lần define. */
 export function tasksSettings(l: Lang) {
@@ -25,35 +28,27 @@ export function tasksSettings(l: Lang) {
       }),
       default: false,
     },
-    githubRepo: {
+    repoOverrides: {
       type: "string",
-      label: pick(l, { vi: "Repo GitHub", en: "GitHub repo" }),
-      description: pick(l, { vi: "Dạng owner/repo. Chỉ đồng bộ issue đang mở.", en: "Form owner/repo. Only open issues are synced." }),
-      default: "prj88-hub/santaikhoan",
+      label: pick(l, { vi: "Khai tay repo (khi máy không tìm thấy)", en: "Manual repo (when a machine can't find it)" }),
+      description: pick(l, {
+        vi: "Chỉ dùng khi máy không tìm thấy folder của project. Dạng: Tên project @ máy = owner/repo, cách nhau bằng dấu chấm phẩy. Ví dụ: SanTaiKhoan @ mmo = prj88-hub/santaikhoan",
+        en: "Only used when a machine can't find the project folder. Format: Project @ machine = owner/repo, separated by semicolons. Example: SanTaiKhoan @ mmo = prj88-hub/santaikhoan",
+      }),
+      default: "",
     },
     githubToken: {
       type: "string",
       label: pick(l, { vi: "Token GitHub", en: "GitHub token" }),
       description: pick(l, {
-        vi: "Token của tài khoản có quyền đọc/sửa issue repo trên. Lưu kín trên máy, không hiện lại.",
-        en: "Token of an account that can read and edit issues in that repo. Stored locally, never shown again.",
+        vi: "Token của tài khoản có quyền đọc/sửa issue ở các repo của project BB. Lưu kín trên máy, không hiện lại.",
+        en: "Token of an account that can read and edit issues in the projects' repos. Stored locally, never shown again.",
       }),
       secret: true,
-    },
-    taskProject: {
-      type: "string",
-      label: pick(l, { vi: "Prefix tracker project", en: "Tracker project prefix" }),
-      description: pick(l, {
-        vi: "Prefix của project trong BB Tasks chứa việc đồng bộ (ví dụ SAN). Project phải có sẵn.",
-        en: "Prefix of the BB Tasks project that holds synced tasks (e.g. SAN). The project must already exist.",
-      }),
-      default: "",
     },
   } as const;
 }
 
-const REPO = /^[\w.-]+\/[\w.-]+$/;
-const isConfigured = (c: TasksConfig) => REPO.test(c.githubRepo.trim()) && !!c.githubToken?.trim() && !!c.taskProject.trim();
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // Kiểu trả về của plugin `tasks` (chỉ các trường dùng tới; schema lỏng để BB thêm trường không làm vỡ).
@@ -65,12 +60,23 @@ const taskRow = z.object({
   status: z.enum(TASK_STATUSES),
   priority: z.string(),
 });
-const outProjects = z.object({ projects: z.array(z.object({ id: z.string(), name: z.string(), prefix: z.string() })) });
+// nullish: nếu plugin tasks không trả linkedBbProjectId thì project coi như chưa liên kết (không làm vỡ cả bảng).
+const outProjects = z.object({
+  projects: z.array(z.object({ id: z.string(), name: z.string(), prefix: z.string(), linkedBbProjectId: z.string().nullish() })),
+});
 const outTasks = z.object({ tasks: z.array(taskRow) });
 const taskResult = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), task: taskRow }),
   z.object({ ok: z.literal(false), error: z.object({ code: z.string(), message: z.string() }) }),
 ]);
+
+// Một lựa chọn trên bảng (project + repo) kèm project BB Tasks đã liên kết và các máy có folder chưa tìm ra repo.
+type Pair = Entry & { tracker: { id: string; name: string } | null; unmatched: string[] };
+type Target = { key: string; repo: string; trackerId: string };
+
+// Repo của folder trên máy: discover mỗi máy một lần, nhớ 5 phút.
+// shortcut: đổi remote trên máy phải chờ hết 5 phút mới thấy, nâng lên khi có sự kiện từ máy.
+const DISCOVER_TTL_MS = 5 * 60_000;
 
 export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => Promise<TasksConfig>) {
   // Một DB dùng chung cho cả plugin, migration đánh số theo vị trí: Việc nối sau Flow, không dùng lại số của Flow.
@@ -81,40 +87,87 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
   const call = <T>(method: string, input: unknown, out: z.ZodType<T>): Promise<T> =>
     bb.sdk.plugins.callRpc<T>({ pluginId: "tasks", method, input: input as never, outputSchema: out });
 
-  async function findProject(prefix: string) {
-    const { projects } = await call("listProjects", {}, outProjects);
-    return projects.find((p) => p.prefix.toUpperCase() === prefix.trim().toUpperCase()) ?? null;
+  const discovered = new Map<string, { at: number; repos: Map<string, string | null> }>();
+  // Đường dẫn folder → owner/repo (null = folder có nhưng không phải GitHub). Máy không trả lời = map rỗng.
+  async function discoverOn(hostId: string): Promise<Map<string, string | null>> {
+    const hit = discovered.get(hostId);
+    if (hit && Date.now() - hit.at < DISCOVER_TTL_MS) return hit.repos;
+    const repos = new Map<string, string | null>();
+    try {
+      for (const r of (await bb.sdk.hosts.experimental_discoverRepos({ hostId })).repos) {
+        repos.set(r.path.replace(/[\\/]+$/, ""), githubRepoOf(r.originUrl));
+      }
+    } catch {
+      // Máy offline hoặc lỗi: coi như không tìm thấy, người dùng có thể khai tay.
+    }
+    discovered.set(hostId, { at: Date.now(), repos });
+    return repos;
   }
 
-  const finish = (s: SyncSummary): SyncSummary => {
-    store.setState("last", JSON.stringify(s));
-    publish();
+  // Mỗi checkout (máy + folder) của project BB → repo; gom theo project + repo; ghép với project BB Tasks đã liên kết.
+  async function loadPairs(cfg: TasksConfig): Promise<Pair[]> {
+    const [bbProjects, { projects: trackers }, hosts] = await Promise.all([
+      bb.sdk.projects.list(),
+      call("listProjects", {}, outProjects),
+      bb.sdk.hosts.list(),
+    ]);
+    const overrides = parseOverrides(cfg.repoOverrides);
+    const hostName = new Map(hosts.map((h) => [h.id, h.name]));
+    const checkouts: Checkout[] = [];
+    const unmatched = new Map<string, string[]>();
+    for (const p of bbProjects.filter((x) => x.kind === "standard")) {
+      const local = p.sources.filter((s) => s.type === "local_path");
+      if (!local.length) checkouts.push({ projectId: p.id, projectName: p.name, machine: null, repo: null });
+      for (const s of local) {
+        const machine = hostName.get(s.hostId) ?? s.hostId;
+        const found = (await discoverOn(s.hostId)).get(s.path.replace(/[\\/]+$/, ""));
+        // Máy không thấy folder (undefined) thì dùng khai tay; thấy folder mà không phải GitHub thì là việc BB.
+        const repo = found !== undefined ? found : overrides.get(overrideKey(p.name, machine)) ?? null;
+        if (found === undefined && !repo) unmatched.set(p.id, [...(unmatched.get(p.id) ?? []), machine]);
+        checkouts.push({ projectId: p.id, projectName: p.name, machine, repo });
+      }
+    }
+    return groupEntries(checkouts).map((e) => {
+      const t = trackers.find((x) => x.linkedBbProjectId === e.projectId) ?? null;
+      return { ...e, tracker: t ? { id: t.id, name: t.name } : null, unmatched: unmatched.get(e.projectId) ?? [] };
+    });
+  }
+
+  const lastOf = (key: string): SyncSummary | null => {
+    const v = store.getState(`last:${key}`);
+    return v ? (JSON.parse(v) as SyncSummary) : null;
+  };
+  const finish = (key: string, s: SyncSummary): SyncSummary => {
+    store.setState(`last:${key}`, JSON.stringify(s));
     return s;
   };
 
   // Một lần chạy tại một thời điểm; lần gọi thêm nhận lại kết quả đang chạy.
-  let running: Promise<SyncSummary> | null = null;
-  const sync = (): Promise<SyncSummary> => {
-    if (!running) running = doSync().finally(() => { running = null; });
+  let running: Promise<SyncSummary[]> | null = null;
+  const sync = (): Promise<SyncSummary[]> => {
+    if (!running) running = doSync().finally(() => { running = null; publish(); });
     return running;
   };
 
-  async function doSync(): Promise<SyncSummary> {
-    const at = new Date().toISOString();
-    const l = lang();
-    const fail = (message: string) => finish({ at, ok: false, message, created: 0, updated: 0, closed: 0, reopened: 0 });
+  async function doSync(): Promise<SyncSummary[]> {
     const cfg = await config();
-    if (!isConfigured(cfg)) {
-      return fail(pick(l, { vi: "Thiếu repo, token hoặc prefix project trong cài đặt.", en: "Repo, token or project prefix is missing in settings." }));
-    }
-    const repo = cfg.githubRepo.trim();
-    const token = cfg.githubToken!.trim();
+    const token = cfg.githubToken?.trim() ?? "";
+    if (!token) return [];
+    const l = lang();
+    const targets: Target[] = (await loadPairs(cfg)).flatMap((p) => (p.repo && p.tracker ? [{ key: p.id, repo: p.repo, trackerId: p.tracker.id }] : []));
+    const out: SyncSummary[] = [];
+    for (const t of targets) out.push(await syncPair(t, token, l));
+    return out;
+  }
+
+  async function syncPair(t: Target, token: string, l: Lang): Promise<SyncSummary> {
+    const at = new Date().toISOString();
+    const fail = (message: string) => finish(t.key, { at, ok: false, message, created: 0, updated: 0, closed: 0, reopened: 0 });
+    const { repo } = t;
     try {
-      const project = await findProject(cfg.taskProject);
-      if (!project) return fail(pick(l, { vi: `Chưa có project ${cfg.taskProject.trim().toUpperCase()} trong BB Tasks.`, en: `No ${cfg.taskProject.trim().toUpperCase()} project in BB Tasks yet.` }));
       const [open, { tasks }] = await Promise.all([
         listOpenIssues(repo, token),
-        call("listAllTasks", { projectId: project.id, activeOnly: false, sort: "manual" }, outTasks),
+        call("listAllTasks", { projectId: t.trackerId, activeOnly: false, sort: "manual" }, outTasks),
       ]);
       const plan = planSync(open, store.links(repo), tasks);
       const counts = { created: 0, updated: 0, closed: 0, reopened: 0 };
@@ -127,7 +180,7 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
       for (const issue of plan.create) {
         await attempt(async () => {
           const res = await call("createTask", {
-            projectId: project.id, title: issue.title, description: issueDescription(issue),
+            projectId: t.trackerId, title: issue.title, description: issueDescription(issue),
             status: "backlog", priority: "none", dueDate: null, labelIds: [],
           }, taskResult);
           if (!res.ok) throw new Error(res.error.message);
@@ -156,7 +209,7 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
       for (const c of plan.closeCheck) {
         await attempt(async () => {
           if ((await getIssueState(repo, token, c.issueNumber)) !== "closed") return;
-          const task = tasks.find((t) => t.id === c.taskId);
+          const task = tasks.find((x) => x.id === c.taskId);
           const next = task ? statusAfterGithubClosed(task.status) : null;
           if (task && next !== task.status) {
             const res = await call("updateTask", { taskId: task.id, status: next }, taskResult);
@@ -170,7 +223,7 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
       const message = errors.length
         ? pick(l, { vi: `Có ${errors.length} lỗi. Đầu tiên: ${errors[0]}`, en: `${errors.length} error(s). First: ${errors[0]}` })
         : pick(l, { vi: "Đồng bộ xong.", en: "Sync done." });
-      return finish({ at, ok: errors.length === 0, message, ...counts });
+      return finish(t.key, { at, ok: errors.length === 0, message, ...counts });
     } catch (e) {
       // Lỗi mạng/GitHub: thông báo không chứa token (xem lib/github.ts).
       return fail(errText(e));
@@ -184,22 +237,25 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
   });
 
   bb.rpc.register(rpcContract, {
-    tasks_state: async () => {
+    tasks_state: async ({ optionId }) => {
       const cfg = await config();
-      const repo = cfg.githubRepo.trim();
-      const last = store.getState("last");
+      const pairs = await loadPairs(cfg);
+      const selected = pairs.find((p) => p.id === optionId) ?? pairs.find((p) => p.repo && p.tracker) ?? pairs[0] ?? null;
+      const projects: ProjectOption[] = pairs.map((p) => ({
+        id: p.id, name: p.projectName, repo: p.repo, linked: !!p.tracker, machines: p.machines, unmatched: p.unmatched,
+      }));
       const base = {
-        configured: isConfigured(cfg),
-        repo,
-        prefix: cfg.taskProject.trim().toUpperCase(),
         hasToken: !!cfg.githubToken?.trim(),
-        last: last ? (JSON.parse(last) as SyncSummary) : null,
+        projects,
+        selectedId: selected?.id ?? null,
+        repo: selected?.repo ?? null,
+        tracker: selected?.tracker?.name ?? null,
+        last: selected ? lastOf(selected.id) : null,
       };
-      if (!base.configured) return { ...base, projectFound: false, rows: [] };
-      const project = await findProject(cfg.taskProject);
-      if (!project) return { ...base, projectFound: false, rows: [] };
-      const { tasks } = await call("listAllTasks", { projectId: project.id, activeOnly: false, sort: "manual" }, outTasks);
-      const byTask = new Map(store.links(repo).map((link) => [link.taskId, link]));
+      if (!selected?.tracker) return { ...base, rows: [] };
+      const { tasks } = await call("listAllTasks", { projectId: selected.tracker.id, activeOnly: false, sort: "manual" }, outTasks);
+      const repo = selected.repo;
+      const byTask = new Map((repo ? store.links(repo) : []).map((link) => [link.taskId, link]));
       const rows = tasks.map((t) => {
         const link = byTask.get(t.id) ?? null;
         return {
@@ -210,17 +266,24 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
           status: t.status,
           priority: t.priority,
           issueNumber: link?.issueNumber ?? null,
-          issueUrl: link ? `https://github.com/${repo}/issues/${link.issueNumber}` : null,
+          issueUrl: repo && link ? `https://github.com/${repo}/issues/${link.issueNumber}` : null,
           ghState: link?.ghState ?? null,
           pending: pendingAction(t.status, link?.ghState ?? null),
         };
       });
-      return { ...base, projectFound: true, rows };
+      return { ...base, rows };
     },
 
     tasks_sync: async () => {
-      const s = await sync();
-      return { ok: s.ok, message: s.message };
+      const l = lang();
+      const token = (await config()).githubToken?.trim() ?? "";
+      if (!token) return { ok: false, message: pick(l, { vi: "Chưa có token GitHub trong cài đặt.", en: "No GitHub token in settings yet." }) };
+      const results = await sync();
+      if (!results.length) {
+        return { ok: false, message: pick(l, { vi: "Chưa project nào vừa có repo GitHub vừa liên kết BB Tasks.", en: "No project has both a GitHub repo and a linked BB Tasks project." }) };
+      }
+      const bad = results.find((r) => !r.ok);
+      return { ok: !bad, message: bad ? bad.message : pick(l, { vi: `Đồng bộ ${results.length} project xong.`, en: `Synced ${results.length} project(s).` }) };
     },
 
     tasks_set_status: async ({ taskId, status }) => {
@@ -239,8 +302,9 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
       if (!link || !token) {
         return { ok: false, message: pick(l, { vi: "Việc này chưa gắn issue GitHub, hoặc chưa có token.", en: "This task has no GitHub issue, or no token is set." }) };
       }
-      const project = await findProject(cfg.taskProject);
-      const task = project ? (await call("listAllTasks", { projectId: project.id, activeOnly: false, sort: "manual" }, outTasks)).tasks.find((t) => t.id === taskId) : undefined;
+      // Project BB Tasks của việc này = project đã ghép với repo của link.
+      const pair = (await loadPairs(cfg)).find((p) => p.repo === link.repo && p.tracker);
+      const task = pair?.tracker ? (await call("listAllTasks", { projectId: pair.tracker.id, activeOnly: false, sort: "manual" }, outTasks)).tasks.find((t) => t.id === taskId) : undefined;
       // Kiểm lại ngay trước khi gọi GitHub: trạng thái có thể đã đổi từ lần làm mới trước.
       if (!task || pendingAction(task.status, link.ghState) !== action) {
         return { ok: false, message: pick(l, { vi: "Trạng thái đã đổi. Bấm làm mới rồi thử lại.", en: "The state changed. Refresh and try again." }) };
