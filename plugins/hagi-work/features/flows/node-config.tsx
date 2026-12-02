@@ -38,8 +38,8 @@ export type SkillOption = { id: string; name: string; description: string | null
 export function NodeAdvanced({ node, roles, providers, skills, onPatch }: { node: GraphNode; roles: Role[]; providers: ProviderOption[]; skills: SkillOption[]; onPatch: (patch: Partial<GraphNode>) => void }) {
   const t = useT();
   const works = node.kind === "agent" || node.kind === "dialog";
-  // Danh sách rỗng (chưa chọn dự án / lỗi) → ô gõ tay. Skill đã lưu mà không có trong danh sách vẫn hiện để bỏ chọn được.
-  const skillNames = skills.length === 0 ? [] : [...new Set([...skills.map((s) => s.name), ...node.skills])].sort();
+  // Tên bắt đầu bằng "." là thư mục tạm của BB (.replaced-…), bỏ. Danh sách rỗng (chưa chọn dự án / lỗi) → ô gõ tay. Skill đã lưu mà không có trong danh sách vẫn hiện để bỏ chọn được.
+  const skillNames = skills.length === 0 ? [] : [...new Set([...skills.map((s) => s.name).filter((n) => !n.startsWith(".")), ...node.skills])].sort();
   const models = providers.find((p) => p.id === node.providerId)?.models ?? [];
   const setField = (i: number, patch: Partial<GraphField>) =>
     onPatch({ fields: node.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
