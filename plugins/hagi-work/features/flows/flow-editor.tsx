@@ -18,14 +18,21 @@ import {
   type GraphNode,
   type Role,
 } from "./lib/graph";
-import { EdgeConfig, NodeAdvanced, type ProviderOption, type SkillOption } from "./node-config";
+import { EdgeConfig, NodeAdvanced, type MemberOption, type ProviderOption, type SkillOption } from "./node-config";
 import { useSettings } from "@get-bb/plugin-sdk/app";
 import { toLang } from "../../i18n";
 import { useT } from "../use-t";
 
-// member/subgraph chưa có cấu hình trong phần (a): chỉ tạo được 4 loại này; node cũ giữ nguyên loại.
-const KINDS = ["agent", "dialog", "human", "note"] as const;
+const KINDS = ["agent", "dialog", "human", "note", "subgraph", "member"] as const;
 type EditableKind = (typeof KINDS)[number];
+
+/** Đổi loại node: xoá các ô chỉ có nghĩa ở loại cũ để không để lại dữ liệu mồ côi (validator cảnh báo subgraph có prompt, member có skills). */
+function kindPatch(kind: EditableKind): Partial<GraphNode> {
+  const reset: Partial<GraphNode> = { kind, graphId: "", member: "" };
+  if (kind === "subgraph") return { ...reset, prompt: "", fields: [], roleId: "", instructions: "", providerId: null, model: null, skills: [] };
+  if (kind === "member") return { ...reset, skills: [], providerId: null, model: null };
+  return reset;
+}
 
 export type ProjectOption = { id: string; name: string };
 
@@ -35,6 +42,8 @@ export function FlowEditor({
   roles,
   providers,
   skills,
+  members,
+  graphChoices,
   resolve,
   onSave,
   onClose,
@@ -44,6 +53,10 @@ export function FlowEditor({
   roles: Role[];
   providers: ProviderOption[];
   skills: SkillOption[];
+  /** Thành viên Crew; rỗng (chưa cài Crew / lỗi) → gõ địa chỉ tay. */
+  members: MemberOption[];
+  /** Các flow khác có thể gọi làm subgraph. */
+  graphChoices: { id: string; name: string }[];
   /** Tìm flow khác trong thư viện, để kiểm node subgraph. */
   resolve: (id: string) => Graph | null;
   /** Ném lỗi (Error.message) nếu server từ chối. */
@@ -148,6 +161,8 @@ export function FlowEditor({
 
   const label = (id: string) =>
     id === START_NODE ? t("Bắt đầu", "Start") : id === END_NODE ? t("Kết thúc", "End") : draft.nodes.find((n) => n.id === id)?.label ?? id;
+  // Ô chọn vai chỉ hiện vai chung + vai của dự án sở hữu flow; vai đang gắn vào node vẫn hiện để không mất.
+  const rolesFor = (node: GraphNode) => roles.filter((r) => r.projectId === null || r.projectId === draft.projectId || r.id === node.roleId);
   const selected = draft.nodes.find((n) => n.id === selectedId) ?? null;
   const selectedEdges = selectedId ? draft.edges.map((edge, index) => ({ edge, index })).filter(({ edge }) => edge.from === selectedId) : [];
 
@@ -214,20 +229,49 @@ export function FlowEditor({
                 <select
                   className="hagi-flow__input"
                   value={selected.kind}
-                  onChange={(e) => patchNode(selected.id, { kind: e.target.value as EditableKind })}
+                  onChange={(e) => patchNode(selected.id, kindPatch(e.target.value as EditableKind))}
                 >
                   {(KINDS as readonly string[]).includes(selected.kind) ? null : <option value={selected.kind}>{selected.kind}</option>}
                   <option value="agent">{t("Agent (thread riêng)", "Agent (own thread)")}</option>
                   <option value="dialog">{t("Hỏi đáp (hỏi bạn, chờ trả lời)", "Dialogue (asks you)")}</option>
                   <option value="human">{t("Duyệt (chờ bạn)", "Approval (waits for you)")}</option>
                   <option value="note">{t("Ghi chú (không làm gì)", "Note (does nothing)")}</option>
+                  <option value="subgraph">{t("Subgraph (chạy flow khác)", "Subgraph (runs another flow)")}</option>
+                  <option value="member">{t("Crew member (thread có sẵn)", "Crew member (existing thread)")}</option>
                 </select>
               </label>
-              <label className="hagi-flowedit__field">
-                <span className="hagi-flow__muted">Prompt</span>
-                <textarea className="hagi-flow__input" rows={5} value={selected.prompt} onChange={(e) => patchNode(selected.id, { prompt: e.target.value })} />
-              </label>
-              <NodeAdvanced node={selected} roles={roles} providers={providers} skills={skills} onPatch={(patch) => patchNode(selected.id, patch)} />
+              {selected.kind === "subgraph" ? (
+                <label className="hagi-flowedit__field">
+                  <span className="hagi-flow__muted">{t("Flow sẽ chạy", "Flow to run")}</span>
+                  <select className="hagi-flow__input" value={selected.graphId} onChange={(e) => patchNode(selected.id, { graphId: e.target.value })}>
+                    <option value="">{t("— chọn flow —", "— pick a flow —")}</option>
+                    {graphChoices.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.id})</option>)}
+                    {selected.graphId && !graphChoices.some((g) => g.id === selected.graphId) ? <option value={selected.graphId}>{selected.graphId} ({t("không có trong danh sách", "not in the list")})</option> : null}
+                  </select>
+                </label>
+              ) : null}
+              {selected.kind === "member" ? (
+                <label className="hagi-flowedit__field">
+                  <span className="hagi-flow__muted">{t("Thành viên Crew (member@crew)", "Crew member (member@crew)")}</span>
+                  {members.length > 0 ? (
+                    <select className="hagi-flow__input" value={selected.member} onChange={(e) => patchNode(selected.id, { member: e.target.value })}>
+                      <option value="">{t("— chọn thành viên —", "— pick a member —")}</option>
+                      {members.map((m) => <option key={m.address} value={m.address}>{m.address}{m.role ? ` — ${m.role}` : ""}</option>)}
+                      {selected.member && !members.some((m) => m.address === selected.member) ? <option value={selected.member}>{selected.member} ({t("không có trong danh sách", "not in the list")})</option> : null}
+                    </select>
+                  ) : (
+                    // shortcut: Crew chưa cài / dự án chưa chọn → không có danh sách, gõ địa chỉ tay (validator kiểm dạng "tên@crew").
+                    <input className="hagi-flow__input" value={selected.member} placeholder="name@crew" onChange={(e) => patchNode(selected.id, { member: e.target.value })} />
+                  )}
+                </label>
+              ) : null}
+              {selected.kind === "subgraph" ? null : (
+                <label className="hagi-flowedit__field">
+                  <span className="hagi-flow__muted">{selected.kind === "member" ? t("Việc giao cho thành viên (prompt)", "Task for the member (prompt)") : "Prompt"}</span>
+                  <textarea className="hagi-flow__input" rows={5} value={selected.prompt} onChange={(e) => patchNode(selected.id, { prompt: e.target.value })} />
+                </label>
+              )}
+              <NodeAdvanced node={selected} roles={rolesFor(selected)} providers={providers} skills={skills} onPatch={(patch) => patchNode(selected.id, patch)} />
             </>
           ) : null}
           <div className="hagi-flow__muted">{t("Đường đi ra", "Edges out")}</div>

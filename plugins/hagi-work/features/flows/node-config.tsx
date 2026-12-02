@@ -35,9 +35,13 @@ export type ProviderOption = { id: string; name: string; models: { model: string
 
 export type SkillOption = { id: string; name: string; description: string | null };
 
+/** Thành viên Crew có sẵn (địa chỉ "member@crew") để node `member` chọn. */
+export type MemberOption = { address: string; role: string | null };
+
 export function NodeAdvanced({ node, roles, providers, skills, onPatch }: { node: GraphNode; roles: Role[]; providers: ProviderOption[]; skills: SkillOption[]; onPatch: (patch: Partial<GraphNode>) => void }) {
   const t = useT();
-  const works = node.kind === "agent" || node.kind === "dialog";
+  const member = node.kind === "member";
+  const works = node.kind === "agent" || node.kind === "dialog" || member;
   // Tên bắt đầu bằng "." là thư mục tạm của BB (.replaced-…), bỏ. Danh sách rỗng (chưa chọn dự án / lỗi) → ô gõ tay. Skill đã lưu mà không có trong danh sách vẫn hiện để bỏ chọn được.
   const skillNames = skills.length === 0 ? [] : [...new Set([...skills.map((s) => s.name).filter((n) => !n.startsWith(".")), ...node.skills])].sort();
   const models = providers.find((p) => p.id === node.providerId)?.models ?? [];
@@ -67,6 +71,8 @@ export function NodeAdvanced({ node, roles, providers, skills, onPatch }: { node
           <span className="hagi-flow__muted">{t("Instructions riêng của node (thêm sau instructions của vai)", "Node instructions (added after the role's)")}</span>
           <textarea className="hagi-flow__input" rows={3} value={node.instructions} onChange={(e) => onPatch({ instructions: e.target.value.slice(0, 8000) })} />
         </label>
+        {member ? <p className="hagi-flow__muted">{t("Model và skills của thành viên Crew do chính thành viên đó quyết định, không đặt ở đây.", "A Crew member's model and skills come from the member itself, not set here.")}</p> : null}
+        {member ? null : <>
         <label className="hagi-flowedit__field">
           <span className="hagi-flow__muted">Provider</span>
           <select
@@ -124,6 +130,7 @@ export function NodeAdvanced({ node, roles, providers, skills, onPatch }: { node
             />
           </label>
         )}
+        </>}
 
         <div className="hagi-flowedit__grid">
           <NumberField label={t("Số lần tối đa vào node", "Max visits")} value={node.maxVisits} min={1} max={50} onChange={(n) => onPatch({ maxVisits: n })} />

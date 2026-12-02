@@ -258,7 +258,8 @@ export const rpcContract = defineRpcContract({
    * check says what is wrong with it.
    */
   listCrewMembers: {
-    input: z.object({ threadId: z.string().nullable().default(null) }),
+    // projectId (trang Flow, không có thread) thắng threadId.
+    input: z.object({ threadId: z.string().nullable().default(null), projectId: z.string().nullable().default(null) }),
     output: z.object({
       members: z.array(
         z.object({ address: z.string(), role: z.string(), activity: z.string() }),
@@ -1869,8 +1870,8 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
         };
       }
     },
-    listCrewMembers: async ({ threadId }) => {
-      const projectId = await projectOfThread(threadId);
+    listCrewMembers: async ({ threadId, projectId: given }) => {
+      const projectId = given ?? (await projectOfThread(threadId));
       if (!projectId) return { members: [], error: "No project selected." };
       try {
         const { members } = await crew.listMembers(projectId);

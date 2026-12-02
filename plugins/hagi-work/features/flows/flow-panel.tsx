@@ -6,7 +6,7 @@ import type { Graph, Role } from "./lib/graph";
 import type { RunDto, rpcContract } from "./server";
 import { GraphCanvas } from "./graph-canvas";
 import { FlowEditor, type ProjectOption } from "./flow-editor";
-import type { ProviderOption, SkillOption } from "./node-config";
+import type { MemberOption, ProviderOption, SkillOption } from "./node-config";
 import { RolesManager } from "./roles-manager";
 import { REALTIME, RunView, isLive, runStatusText, useFlowsOn } from "./run-card";
 import { useT } from "../use-t";
@@ -33,6 +33,7 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
   const [roles, setRoles] = useState<Role[]>([]);
   const [providers, setProviders] = useState<ProviderOption[]>([]);
   const [skills, setSkills] = useState<SkillOption[]>([]);
+  const [members, setMembers] = useState<MemberOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const current = parseSubPath(subPath);
@@ -59,6 +60,8 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
   useEffect(() => {
     if (!on || !current.edit) return;
     rpc.call("listSkills", { threadId: null, projectId: skillProject }).then((r) => setSkills(r.skills), () => {});
+    // Crew có thể chưa cài / flow dùng chung (không có dự án): danh sách rỗng, ô nhập địa chỉ tay vẫn dùng được.
+    rpc.call("listCrewMembers", { threadId: null, projectId: skillProject }).then((r) => setMembers(r.members.map((m) => ({ address: m.address, role: m.role }))), () => setMembers([]));
   }, [rpc, on, current.edit, skillProject]);
 
   const open = (kind: "graphs" | "runs" | "roles", id: string, edit = false) =>
@@ -148,6 +151,8 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
             roles={roles}
             providers={providers}
             skills={skills}
+            members={members}
+            graphChoices={(graphs ?? []).filter((g) => g.id !== graph.id).map((g) => ({ id: g.id, name: g.name }))}
             resolve={(id) => (graphs ?? []).find((g) => g.id === id) ?? null}
             onSave={async (next) => {
               await rpc.call("saveGraph", { graph: next, threadId: null });
