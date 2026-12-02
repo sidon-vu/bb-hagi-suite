@@ -5,6 +5,7 @@
 // three things: it can be drawn before it runs, it can be validated before it
 // spawns a single thread, and a condition can never execute arbitrary code.
 import { z } from "zod";
+import { pick, type Lang } from "../../../i18n";
 
 export const START_NODE = "__start__";
 export const END_NODE = "__end__";
@@ -533,12 +534,18 @@ export function validateGraph(
    * reported as its own error; this only keeps the check terminating.
    */
   seen: string[] = [],
+  // Người dùng đọc (trình sửa, `bb hagi-flow describe`) truyền tiếng đã chọn; tool cho agent để mặc định "en".
+  lang: Lang = "en",
 ): GraphProblem[] {
+  const t = (vi: string, en: string) => pick(lang, { vi, en });
   const problems: GraphProblem[] = [];
   const ids = new Set<string>();
   for (const node of graph.nodes) {
     if (ids.has(node.id)) {
-      problems.push({ level: "error", message: `Duplicate node id "${node.id}".` });
+      problems.push({ level: "error", message: t(
+          `Trùng id node "${node.id}".`,
+          `Duplicate node id "${node.id}".`,
+        ) });
     }
     ids.add(node.id);
   }
@@ -546,27 +553,42 @@ export function validateGraph(
   const known = (id: string) => ids.has(id) || id === START_NODE || id === END_NODE;
   for (const edge of graph.edges) {
     if (!known(edge.from)) {
-      problems.push({ level: "error", message: `Edge from unknown node "${edge.from}".` });
+      problems.push({ level: "error", message: t(
+          `Đường nối xuất phát từ node không tồn tại "${edge.from}".`,
+          `Edge from unknown node "${edge.from}".`,
+        ) });
     }
     if (!known(edge.to)) {
-      problems.push({ level: "error", message: `Edge to unknown node "${edge.to}".` });
+      problems.push({ level: "error", message: t(
+          `Đường nối trỏ tới node không tồn tại "${edge.to}".`,
+          `Edge to unknown node "${edge.to}".`,
+        ) });
     }
   }
 
   const entries = graph.edges.filter((edge) => edge.from === START_NODE);
   if (entries.length === 0) {
-    problems.push({ level: "error", message: "No entry: add an edge from Start." });
+    problems.push({ level: "error", message: t(
+          `Chưa có điểm vào: hãy nối một đường từ Start.`,
+          `No entry: add an edge from Start.`,
+        ) });
   }
   if (entries.length > 1) {
     problems.push({
       level: "error",
-      message: "More than one edge leaves Start; a run has exactly one entry.",
+      message: t(
+          `Có nhiều hơn một đường rời Start; một run chỉ có đúng một điểm vào.`,
+          `More than one edge leaves Start; a run has exactly one entry.`,
+        ),
     });
   }
   if (!graph.edges.some((edge) => edge.to === END_NODE)) {
     problems.push({
       level: "warning",
-      message: "No edge reaches End; the run can only stop on a guard.",
+      message: t(
+          `Không có đường nào tới End; run chỉ dừng được khi chạm giới hạn an toàn.`,
+          `No edge reaches End; the run can only stop on a guard.`,
+        ),
     });
   }
 
@@ -575,7 +597,10 @@ export function validateGraph(
     if (out.length === 0) {
       problems.push({
         level: "warning",
-        message: `"${node.label}" has no outgoing edge and ends the run.`,
+        message: t(
+          `"${node.label}" không có đường đi ra nên run kết thúc ở đây.`,
+          `"${node.label}" has no outgoing edge and ends the run.`,
+        ),
       });
     }
     // Several unconditional edges is not a mistake — it is a fan-out, and
@@ -592,22 +617,34 @@ export function validateGraph(
     ) {
       problems.push({
         level: "error",
-        message: `"${node.label}" mixes conditional and several unconditional edges (${out
-          .filter((edge) => edge.when === null)
-          .map((edge) => `→ ${edge.to === END_NODE ? "End" : edge.to}`)
-          .join(", ")}); keep at most one unconditional edge as the fallback.`,
+        message: t(
+          `"${node.label}" trộn đường có điều kiện với nhiều đường không điều kiện (${out
+            .filter((edge) => edge.when === null)
+            .map((edge) => `→ ${edge.to === END_NODE ? "End" : edge.to}`)
+            .join(", ")}); chỉ giữ tối đa một đường không điều kiện làm đường dự phòng.`,
+          `"${node.label}" mixes conditional and several unconditional edges (${out
+            .filter((edge) => edge.when === null)
+            .map((edge) => `→ ${edge.to === END_NODE ? "End" : edge.to}`)
+            .join(", ")}); keep at most one unconditional edge as the fallback.`,
+        ),
       });
     }
     if (node.routing === "every" && out.length < 2) {
       problems.push({
         level: "warning",
-        message: `"${node.label}" is set to "every matching branch" but has only ${out.length === 0 ? "no" : "one"} outgoing edge; the setting has no effect.`,
+        message: t(
+          `"${node.label}" đặt "mọi đường khớp" nhưng ${out.length === 0 ? "không có đường đi ra nào" : "chỉ có một đường đi ra"}; cài đặt này không có tác dụng.`,
+          `"${node.label}" is set to "every matching branch" but has only ${out.length === 0 ? "no" : "one"} outgoing edge; the setting has no effect.`,
+        ),
       });
     }
     if (doesWork(node) && node.prompt.trim() === "") {
       problems.push({
         level: "warning",
-        message: `"${node.label}" has an empty prompt.`,
+        message: t(
+          `"${node.label}" có prompt trống.`,
+          `"${node.label}" has an empty prompt.`,
+        ),
       });
     }
   }
@@ -652,7 +689,10 @@ export function validateGraph(
     if (!known) {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} reads a field of "${nodeId}", which does not exist.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} đọc field của "${nodeId}", nhưng node này không tồn tại.`,
+          `Edge ${edge.from} → ${edge.to} reads a field of "${nodeId}", which does not exist.`,
+        ),
       });
       continue;
     }
@@ -660,7 +700,10 @@ export function validateGraph(
     if (field === undefined) {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} reads "${fieldName}", but "${nodeId}" does not declare that field.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} đọc "${fieldName}", nhưng "${nodeId}" không khai báo field đó.`,
+          `Edge ${edge.from} → ${edge.to} reads "${fieldName}", but "${nodeId}" does not declare that field.`,
+        ),
       });
       continue;
     }
@@ -682,7 +725,10 @@ export function validateGraph(
       if (!hit) {
         problems.push({
           level: "error",
-          message: `Edge ${edge.from} → ${edge.to} compares "${fieldName}" with "${edge.when.value}"; allowed are: ${field.options.join(", ")}.`,
+          message: t(
+          `Đường nối ${edge.from} → ${edge.to} so sánh "${fieldName}" với "${edge.when.value}"; giá trị cho phép: ${field.options.join(", ")}.`,
+          `Edge ${edge.from} → ${edge.to} compares "${fieldName}" with "${edge.when.value}"; allowed are: ${field.options.join(", ")}.`,
+        ),
         });
       }
     }
@@ -709,24 +755,36 @@ export function validateGraph(
     if (!node) {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} asks whether "${subject}" failed, but there is no such node.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} hỏi "${subject}" có thất bại không, nhưng không có node nào như vậy.`,
+          `Edge ${edge.from} → ${edge.to} asks whether "${subject}" failed, but there is no such node.`,
+        ),
       });
       continue;
     }
     if (routesFailure(subject)) continue;
     const reason =
       doesWork(node)
-        ? `"${node.label}" ends the run when it fails`
-        : `"${node.label}" is a ${KIND_LABEL[node.kind]} node and cannot fail`;
+        ? t(`"${node.label}" làm run dừng khi nó thất bại`, `"${node.label}" ends the run when it fails`)
+        : t(
+            `"${node.label}" là node ${KIND_LABEL[node.kind]} nên không thể thất bại`,
+            `"${node.label}" is a ${KIND_LABEL[node.kind]} node and cannot fail`,
+          );
     problems.push(
       op === "failed"
         ? {
             level: "error",
-            message: `Edge ${edge.from} → ${edge.to} is taken when "${node.label}" fails, but ${reason}; the edge can never be taken. Set that node to "route the failure".`,
+            message: t(
+          `Đường nối ${edge.from} → ${edge.to} chỉ đi khi "${node.label}" thất bại, nhưng ${reason}; đường này không bao giờ được đi. Hãy đặt node đó là "Cho đi tiếp".`,
+          `Edge ${edge.from} → ${edge.to} is taken when "${node.label}" fails, but ${reason}; the edge can never be taken. Set that node to "route the failure".`,
+        ),
           }
         : {
             level: "warning",
-            message: `Edge ${edge.from} → ${edge.to} is taken when "${node.label}" succeeds, but ${reason}, so the condition always holds.`,
+            message: t(
+          `Đường nối ${edge.from} → ${edge.to} chỉ đi khi "${node.label}" thành công, nhưng ${reason}, nên điều kiện luôn đúng.`,
+          `Edge ${edge.from} → ${edge.to} is taken when "${node.label}" succeeds, but ${reason}, so the condition always holds.`,
+        ),
           },
     );
   }
@@ -738,7 +796,10 @@ export function validateGraph(
     if (!doesWork(node)) {
       problems.push({
         level: "warning",
-        message: `"${node.label}" is set to route its failure, but a ${KIND_LABEL[node.kind]} node spawns no worker and cannot fail; the setting has no effect.`,
+        message: t(
+          `"${node.label}" đặt cho đi tiếp khi thất bại, nhưng node ${KIND_LABEL[node.kind]} không tạo worker nên không thể thất bại; cài đặt này không có tác dụng.`,
+          `"${node.label}" is set to route its failure, but a ${KIND_LABEL[node.kind]} node spawns no worker and cannot fail; the setting has no effect.`,
+        ),
       });
       continue;
     }
@@ -750,7 +811,10 @@ export function validateGraph(
     if (fannedOut.has(node.id)) {
       problems.push({
         level: "error",
-        message: `"${node.label}" runs once per entry of a fan-out, so it has no single outcome to route on; it cannot route its failure.`,
+        message: t(
+          `"${node.label}" chạy một lần cho mỗi phần tử của fan-out nên không có một kết quả duy nhất để rẽ nhánh; nó không thể cho đi tiếp khi thất bại.`,
+          `"${node.label}" runs once per entry of a fan-out, so it has no single outcome to route on; it cannot route its failure.`,
+        ),
       });
       continue;
     }
@@ -761,7 +825,10 @@ export function validateGraph(
     if (!caught) {
       problems.push({
         level: "warning",
-        message: `"${node.label}" routes its failure onward, but no edge asks whether it failed; a failed attempt would carry on as if the node had produced nothing.`,
+        message: t(
+          `"${node.label}" cho đi tiếp khi thất bại, nhưng không đường nào hỏi nó có thất bại không; một lần thất bại sẽ đi tiếp như thể node không tạo ra gì.`,
+          `"${node.label}" routes its failure onward, but no edge asks whether it failed; a failed attempt would carry on as if the node had produced nothing.`,
+        ),
       });
     }
   }
@@ -773,7 +840,10 @@ export function validateGraph(
     if (node.fields.length > 0) {
       problems.push({
         level: "warning",
-        message: `"${node.label}" is neither an agent, a dialogue nor a member node; declared fields go unused.`,
+        message: t(
+          `"${node.label}" không phải node agent, dialogue hay Crew member; các field đã khai báo không được dùng.`,
+          `"${node.label}" is neither an agent, a dialogue nor a member node; declared fields go unused.`,
+        ),
       });
     }
   }
@@ -799,7 +869,10 @@ export function validateGraph(
     if (FORBIDS_TRAILING_TEXT.test(node.prompt)) {
       problems.push({
         level: "warning",
-        message: `"${node.label}" tells the worker nothing may follow its answer, but its answer format ends with a JSON block; the node would fail its contract.`,
+        message: t(
+          `"${node.label}" bảo worker không được viết gì sau câu trả lời, nhưng định dạng trả lời kết thúc bằng một khối JSON; node sẽ không đạt hợp đồng.`,
+          `"${node.label}" tells the worker nothing may follow its answer, but its answer format ends with a JSON block; the node would fail its contract.`,
+        ),
       });
     }
   }
@@ -815,13 +888,19 @@ export function validateGraph(
     if (providerId !== "" && model === "") {
       problems.push({
         level: "error",
-        message: `"${node.label}" names the provider "${providerId}" but no model; the node would run on the inherited model.`,
+        message: t(
+          `"${node.label}" chọn provider "${providerId}" nhưng chưa chọn model; node sẽ chạy bằng model kế thừa.`,
+          `"${node.label}" names the provider "${providerId}" but no model; the node would run on the inherited model.`,
+        ),
       });
     }
     if (model !== "" && providerId === "") {
       problems.push({
         level: "error",
-        message: `"${node.label}" names the model "${model}" but no provider; a model on its own is discarded.`,
+        message: t(
+          `"${node.label}" chọn model "${model}" nhưng chưa chọn provider; model đứng một mình sẽ bị bỏ.`,
+          `"${node.label}" names the model "${model}" but no provider; a model on its own is discarded.`,
+        ),
       });
     }
     // Reasoning level and service tier ride along with the pair. On their own
@@ -829,13 +908,16 @@ export function validateGraph(
     // is not.
     if (providerId === "" || model === "") {
       for (const [label, value] of [
-        ["reasoning level", node.reasoningLevel],
-        ["service tier", node.serviceTier],
+        [t("mức suy luận", "reasoning level"), node.reasoningLevel],
+        [t("hạng dịch vụ", "service tier"), node.serviceTier],
       ] as const) {
         if (value !== null) {
           problems.push({
             level: "error",
-            message: `"${node.label}" sets the ${label} "${value}" without naming a provider and model; it is discarded.`,
+            message: t(
+          `"${node.label}" đặt ${label} "${value}" nhưng chưa chọn provider và model; giá trị này bị bỏ.`,
+          `"${node.label}" sets the ${label} "${value}" without naming a provider and model; it is discarded.`,
+        ),
           });
         }
       }
@@ -845,7 +927,10 @@ export function validateGraph(
     if (!spawnsThread(node) && (providerId !== "" || model !== "")) {
       problems.push({
         level: "warning",
-        message: `"${node.label}" is a ${KIND_LABEL[node.kind]} node and starts no worker; the model choice goes unused.`,
+        message: t(
+          `node ${KIND_LABEL[node.kind]} "${node.label}" không tạo worker; model đã chọn không được dùng.`,
+          `"${node.label}" is a ${KIND_LABEL[node.kind]} node and starts no worker; the model choice goes unused.`,
+        ),
       });
     }
   }
@@ -860,24 +945,36 @@ export function validateGraph(
       if (address === "") {
         problems.push({
           level: "error",
-          message: `"${node.label}" is a Crew member node but names no member; write "member@crew".`,
+          message: t(
+          `"${node.label}" là node Crew member nhưng chưa nêu member; hãy viết "member@crew".`,
+          `"${node.label}" is a Crew member node but names no member; write "member@crew".`,
+        ),
         });
       } else if (!MEMBER_ADDRESS.test(address)) {
         problems.push({
           level: "error",
-          message: `"${node.label}" names the member "${address}", which is not a member address; write "member@crew".`,
+          message: t(
+          `"${node.label}" nêu member "${address}", không phải địa chỉ member; hãy viết "member@crew".`,
+          `"${node.label}" names the member "${address}", which is not a member address; write "member@crew".`,
+        ),
         });
       }
       if (node.skills.length > 0) {
         problems.push({
           level: "warning",
-          message: `"${node.label}" is a Crew member node; its skills come from the crew file, the node's skills go unused.`,
+          message: t(
+          `"${node.label}" là node Crew member; skill lấy từ file crew nên skill của node không được dùng.`,
+          `"${node.label}" is a Crew member node; its skills come from the crew file, the node's skills go unused.`,
+        ),
         });
       }
     } else if (address !== "") {
       problems.push({
         level: "warning",
-        message: `"${node.label}" is a ${KIND_LABEL[node.kind]} node; the member "${address}" goes unused.`,
+        message: t(
+          `node ${KIND_LABEL[node.kind]} "${node.label}" không dùng member "${address}".`,
+          `"${node.label}" is a ${KIND_LABEL[node.kind]} node; the member "${address}" goes unused.`,
+        ),
       });
     }
   }
@@ -891,7 +988,10 @@ export function validateGraph(
       if (node.graphId !== "") {
         problems.push({
           level: "warning",
-          message: `"${node.label}" is not a subgraph node; the graph "${node.graphId}" entered here goes unused.`,
+          message: t(
+          `"${node.label}" không phải node subgraph nên graph "${node.graphId}" đã nhập ở đây không được dùng.`,
+          `"${node.label}" is not a subgraph node; the graph "${node.graphId}" entered here goes unused.`,
+        ),
         });
       }
       continue;
@@ -899,14 +999,20 @@ export function validateGraph(
     if (node.graphId === "") {
       problems.push({
         level: "error",
-        message: `"${node.label}" is a subgraph node but names no graph.`,
+        message: t(
+          `"${node.label}" là node subgraph nhưng chưa chọn graph.`,
+          `"${node.label}" is a subgraph node but names no graph.`,
+        ),
       });
       continue;
     }
     if (node.graphId === graph.id) {
       problems.push({
         level: "error",
-        message: `"${node.label}" embeds its own graph; that would run forever.`,
+        message: t(
+          `"${node.label}" nhúng chính graph của nó; sẽ chạy mãi không dừng.`,
+          `"${node.label}" embeds its own graph; that would run forever.`,
+        ),
       });
       continue;
     }
@@ -914,7 +1020,10 @@ export function validateGraph(
     if (!child) {
       problems.push({
         level: "error",
-        message: `"${node.label}" embeds the graph "${node.graphId}", which does not exist.`,
+        message: t(
+          `"${node.label}" nhúng graph "${node.graphId}", nhưng graph này không tồn tại.`,
+          `"${node.label}" embeds the graph "${node.graphId}", which does not exist.`,
+        ),
       });
       continue;
     }
@@ -925,13 +1034,19 @@ export function validateGraph(
     if (node.prompt.trim() !== "") {
       problems.push({
         level: "warning",
-        message: `"${node.label}" is a subgraph node and carries a prompt; nobody receives it. The nodes of "${node.graphId}" read {{input}} and the results of the nodes before them.`,
+        message: t(
+          `"${node.label}" là node subgraph mà có prompt; không ai nhận prompt này. Các node của "${node.graphId}" đọc {{input}} và kết quả của các node trước đó.`,
+          `"${node.label}" is a subgraph node and carries a prompt; nobody receives it. The nodes of "${node.graphId}" read {{input}} and the results of the nodes before them.`,
+        ),
       });
     }
     if (node.fields.length > 0) {
       problems.push({
         level: "warning",
-        message: `"${node.label}" is a subgraph node; declared fields go unused. Route on a field of a node INSIDE "${node.graphId}".`,
+        message: t(
+          `"${node.label}" là node subgraph; các field đã khai báo không được dùng. Hãy rẽ nhánh theo field của một node BÊN TRONG "${node.graphId}".`,
+          `"${node.label}" is a subgraph node; declared fields go unused. Route on a field of a node INSIDE "${node.graphId}".`,
+        ),
       });
     }
     // The child must be runnable on its own, or the run fails somewhere deep
@@ -940,13 +1055,16 @@ export function validateGraph(
     const childProblems = validateGraph(child, resolve, isLockedSkill, [
       ...seen,
       graph.id,
-    ]).filter(
+    ], lang).filter(
       (problem) => problem.level === "error",
     );
     if (childProblems.length > 0) {
       problems.push({
         level: "error",
-        message: `Embedded graph "${child.name}" is not runnable itself: ${childProblems[0]!.message}`,
+        message: t(
+          `Graph nhúng "${child.name}" tự nó chưa chạy được: ${childProblems[0]!.message}`,
+          `Embedded graph "${child.name}" is not runnable itself: ${childProblems[0]!.message}`,
+        ),
       });
     }
   }
@@ -965,7 +1083,10 @@ export function validateGraph(
       if (!subgraphIds.has(key)) continue;
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} reads the text of "${key}", a subgraph node; that writes nothing itself. Read a node INSIDE the embedded graph.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} đọc văn bản của "${key}", một node subgraph; node này tự không ghi gì. Hãy đọc một node BÊN TRONG graph nhúng.`,
+          `Edge ${edge.from} → ${edge.to} reads the text of "${key}", a subgraph node; that writes nothing itself. Read a node INSIDE the embedded graph.`,
+        ),
       });
     }
     for (const node of graph.nodes) {
@@ -973,7 +1094,10 @@ export function validateGraph(
         if (!subgraphIds.has(name)) continue;
         problems.push({
           level: "error",
-          message: `"${node.label}" reads {{${name}}}, a subgraph node; that writes nothing itself. Name a node from the embedded graph instead.`,
+          message: t(
+          `"${node.label}" đọc {{${name}}}, một node subgraph; node này tự không ghi gì. Hãy dùng tên một node của graph nhúng.`,
+          `"${node.label}" reads {{${name}}}, a subgraph node; that writes nothing itself. Name a node from the embedded graph instead.`,
+        ),
         });
       }
     }
@@ -987,7 +1111,10 @@ export function validateGraph(
   if (reachable === null) {
     problems.push({
       level: "error",
-      message: "The embedded graphs reference each other in a circle.",
+      message: t(
+          `Các graph nhúng tham chiếu lẫn nhau thành vòng tròn.`,
+          `The embedded graphs reference each other in a circle.`,
+        ),
     });
   } else {
     for (const node of graph.nodes) {
@@ -1000,7 +1127,10 @@ export function validateGraph(
         if (!ids.has(id)) continue;
         problems.push({
           level: "error",
-          message: `Node id "${id}" exists here and in "${child.name}"; embedded graphs share state, so the second value would overwrite the first.`,
+          message: t(
+          `Id node "${id}" có ở đây và trong "${child.name}"; các graph nhúng dùng chung state nên giá trị sau sẽ ghi đè giá trị trước.`,
+          `Node id "${id}" exists here and in "${child.name}"; embedded graphs share state, so the second value would overwrite the first.`,
+        ),
         });
       }
     }
@@ -1018,13 +1148,19 @@ export function validateGraph(
     if (edge.when !== null) {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} fans out and carries a condition; the two together are undefined.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} vừa fan-out vừa có điều kiện; hai thứ cùng lúc thì không xác định.`,
+          `Edge ${edge.from} → ${edge.to} fans out and carries a condition; the two together are undefined.`,
+        ),
       });
     }
     if (graph.edges.filter((entry) => entry.from === edge.from).length > 1) {
       problems.push({
         level: "error",
-        message: `"${edge.from}" fans out over "${key}" and has further outgoing edges; a fanning node has exactly one.`,
+        message: t(
+          `"${edge.from}" fan-out theo "${key}" mà còn có đường đi ra khác; node fan-out chỉ được có đúng một đường.`,
+          `"${edge.from}" fans out over "${key}" and has further outgoing edges; a fanning node has exactly one.`,
+        ),
       });
     }
     const dot = key.indexOf(".");
@@ -1034,12 +1170,18 @@ export function validateGraph(
     if (field === undefined) {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} fans out over "${key}", but that field is not declared.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} fan-out theo "${key}", nhưng field này chưa được khai báo.`,
+          `Edge ${edge.from} → ${edge.to} fans out over "${key}", but that field is not declared.`,
+        ),
       });
     } else if (field.type !== "list") {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} fans out over "${fieldName}", but that field is of type "${field.type}" instead of "list".`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} fan-out theo "${fieldName}", nhưng field này kiểu "${field.type}" chứ không phải "list".`,
+          `Edge ${edge.from} → ${edge.to} fans out over "${fieldName}", but that field is of type "${field.type}" instead of "list".`,
+        ),
       });
     }
   }
@@ -1055,7 +1197,10 @@ export function validateGraph(
     if (fanOutKey(edge) !== "") {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} both fans out and hands off; an edge does one or the other.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} vừa fan-out vừa handoff; một đường chỉ làm một trong hai.`,
+          `Edge ${edge.from} → ${edge.to} both fans out and hands off; an edge does one or the other.`,
+        ),
       });
       continue;
     }
@@ -1065,7 +1210,10 @@ export function validateGraph(
     if (isFanOut(graph, edge.from)) {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} hands off, but "${edge.from}" branches to all its targets at once; a handoff chooses one.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} là handoff, nhưng "${edge.from}" rẽ tới mọi đích cùng lúc; handoff chỉ chọn một.`,
+          `Edge ${edge.from} → ${edge.to} hands off, but "${edge.from}" branches to all its targets at once; a handoff chooses one.`,
+        ),
       });
       continue;
     }
@@ -1076,14 +1224,20 @@ export function validateGraph(
     if (field === undefined) {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} takes its target from "${key}", but that field is not declared.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} lấy đích từ "${key}", nhưng field này chưa được khai báo.`,
+          `Edge ${edge.from} → ${edge.to} takes its target from "${key}", but that field is not declared.`,
+        ),
       });
       continue;
     }
     if (field.type !== "enum" && field.type !== "string") {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} takes its target from "${fieldName}", but that field is of type "${field.type}"; a target comes from a choice or a text.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} lấy đích từ "${fieldName}", nhưng field này kiểu "${field.type}"; đích phải lấy từ một lựa chọn hoặc một đoạn văn bản.`,
+          `Edge ${edge.from} → ${edge.to} takes its target from "${fieldName}", but that field is of type "${field.type}"; a target comes from a choice or a text.`,
+        ),
       });
       continue;
     }
@@ -1093,7 +1247,10 @@ export function validateGraph(
       // things this model otherwise guarantees stop holding for this edge.
       problems.push({
         level: "warning",
-        message: `Edge ${edge.from} → ${edge.to} takes its target from the free text "${fieldName}"; the canvas cannot draw where it goes and the check for unreachable nodes cannot see it. An enum of node ids keeps both.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} lấy đích từ văn bản tự do "${fieldName}"; sơ đồ không vẽ được đường đi và bước kiểm node không tới được cũng không thấy nó. Dùng enum các id node để giữ cả hai.`,
+          `Edge ${edge.from} → ${edge.to} takes its target from the free text "${fieldName}"; the canvas cannot draw where it goes and the check for unreachable nodes cannot see it. An enum of node ids keeps both.`,
+        ),
       });
       continue;
     }
@@ -1105,15 +1262,23 @@ export function validateGraph(
     if (unknown.length > 0) {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} takes its target from "${fieldName}", but ${unknown
-          .map((option) => `"${option}"`)
-          .join(", ")} ${unknown.length === 1 ? "names no node" : "name no nodes"} in this graph.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} lấy đích từ "${fieldName}", nhưng ${unknown
+            .map((option) => `"${option}"`)
+            .join(", ")} không trùng node nào trong graph này.`,
+          `Edge ${edge.from} → ${edge.to} takes its target from "${fieldName}", but ${unknown
+            .map((option) => `"${option}"`)
+            .join(", ")} ${unknown.length === 1 ? "names no node" : "name no nodes"} in this graph.`,
+        ),
       });
     }
     if (field.options.length === 0) {
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} takes its target from "${fieldName}", but that choice declares no options; there is nothing it could hand off to.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} lấy đích từ "${fieldName}", nhưng lựa chọn này chưa khai báo giá trị nào; không có gì để handoff tới.`,
+          `Edge ${edge.from} → ${edge.to} takes its target from "${fieldName}", but that choice declares no options; there is nothing it could hand off to.`,
+        ),
       });
     }
   }
@@ -1126,7 +1291,10 @@ export function validateGraph(
     if (!/\{\{\s*item\s*\}\}/.test(node.prompt)) {
       problems.push({
         level: "warning",
-        message: `"${node.label}" is the target of a fan-out but reads no {{item}}; every branch would get the same prompt.`,
+        message: t(
+          `"${node.label}" là đích của fan-out nhưng không đọc {{item}}; mọi nhánh sẽ nhận cùng một prompt.`,
+          `"${node.label}" is the target of a fan-out but reads no {{item}}; every branch would get the same prompt.`,
+        ),
       });
     }
     // A dialogue or approval node suspends the graph. n of them in parallel
@@ -1147,7 +1315,10 @@ export function validateGraph(
     ) {
       problems.push({
         level: "error",
-        message: `"${node.label}" is a ${KIND_LABEL[node.kind]} node and cannot be the target of a fan-out.`,
+        message: t(
+          `node ${KIND_LABEL[node.kind]} "${node.label}" không thể là đích của fan-out.`,
+          `"${node.label}" is a ${KIND_LABEL[node.kind]} node and cannot be the target of a fan-out.`,
+        ),
       });
     }
     // Parallel branches have no single field value — each instance parsed its
@@ -1162,7 +1333,10 @@ export function validateGraph(
       if (nodeId !== target) continue;
       problems.push({
         level: "error",
-        message: `Edge ${edge.from} → ${edge.to} reads a field of "${node.label}", which runs fanned out; the branches share no field value.`,
+        message: t(
+          `Đường nối ${edge.from} → ${edge.to} đọc field của "${node.label}", node này chạy fan-out; các nhánh không có chung giá trị field.`,
+          `Edge ${edge.from} → ${edge.to} reads a field of "${node.label}", which runs fanned out; the branches share no field value.`,
+        ),
       });
     }
   }
@@ -1189,7 +1363,10 @@ export function validateGraph(
         if (!fanOutTargets.has(node.id)) {
           problems.push({
             level: "error",
-            message: `"${node.label}" reads {{item}} but is not the target of a fan-out.`,
+            message: t(
+          `"${node.label}" đọc {{item}} nhưng không phải đích của fan-out.`,
+          `"${node.label}" reads {{item}} but is not the target of a fan-out.`,
+        ),
           });
         }
         continue;
@@ -1206,7 +1383,10 @@ export function validateGraph(
         if (!known) {
           problems.push({
             level: "error",
-            message: `"${node.label}" reads {{${name}}}, but there is no node "${sourceId}".`,
+            message: t(
+          `"${node.label}" đọc {{${name}}}, nhưng không có node "${sourceId}".`,
+          `"${node.label}" reads {{${name}}}, but there is no node "${sourceId}".`,
+        ),
           });
         } else if (fieldName === "error" && !known.has("error")) {
           // `{{build.error}}` is why the node gave up, not a declared field —
@@ -1216,20 +1396,29 @@ export function validateGraph(
           if (!routesFailure(sourceId)) {
             problems.push({
               level: "error",
-              message: `"${node.label}" reads {{${name}}}, but "${sourceId}" ends the run when it fails, so it never leaves an error behind.`,
+              message: t(
+          `"${node.label}" đọc {{${name}}}, nhưng "${sourceId}" làm run dừng khi thất bại nên không bao giờ để lại lỗi.`,
+          `"${node.label}" reads {{${name}}}, but "${sourceId}" ends the run when it fails, so it never leaves an error behind.`,
+        ),
             });
           }
         } else if (!known.has(fieldName)) {
           problems.push({
             level: "error",
-            message: `"${node.label}" reads {{${name}}}, but "${sourceId}" declares no field "${fieldName}".`,
+            message: t(
+          `"${node.label}" đọc {{${name}}}, nhưng "${sourceId}" không khai báo field "${fieldName}".`,
+          `"${node.label}" reads {{${name}}}, but "${sourceId}" declares no field "${fieldName}".`,
+        ),
           });
         } else if (fanOutTargets.has(sourceId)) {
           // Same reason an edge may not read one: each branch parsed its own
           // value, so there is no single one to render.
           problems.push({
             level: "error",
-            message: `"${node.label}" reads {{${name}}} from a node that runs fanned out; the branches share no field value.`,
+            message: t(
+          `"${node.label}" đọc {{${name}}} từ node chạy fan-out; các nhánh không có chung giá trị field.`,
+          `"${node.label}" reads {{${name}}} from a node that runs fanned out; the branches share no field value.`,
+        ),
           });
         }
         continue;
@@ -1237,7 +1426,10 @@ export function validateGraph(
       if (name === "input" || knownNodeIds.has(name)) continue;
       problems.push({
         level: "error",
-        message: `"${node.label}" writes {{${name}}}, but there is no node "${name}"; the placeholder would be left standing verbatim.`,
+        message: t(
+          `"${node.label}" ghi {{${name}}}, nhưng không có node "${name}"; chỗ giữ chỗ sẽ bị để nguyên chữ.`,
+          `"${node.label}" writes {{${name}}}, but there is no node "${name}"; the placeholder would be left standing verbatim.`,
+        ),
       });
     }
   }
@@ -1264,7 +1456,10 @@ export function validateGraph(
       const target = graph.nodes.find((entry) => entry.id === id);
       problems.push({
         level: "warning",
-        message: `"${target?.label ?? id}" is reached by several branches of "${node.label}" but does not count as a join; it then runs once per branch, the first time on an incomplete state. Make the branches equal in length, or leave every edge into it unconditional.`,
+        message: t(
+          `"${target?.label ?? id}" được nhiều nhánh của "${node.label}" cùng tới nhưng không tính là join; nó sẽ chạy một lần cho mỗi nhánh, lần đầu khi state chưa đủ. Hãy làm các nhánh dài bằng nhau, hoặc để mọi đường vào nó không có điều kiện.`,
+          `"${target?.label ?? id}" is reached by several branches of "${node.label}" but does not count as a join; it then runs once per branch, the first time on an incomplete state. Make the branches equal in length, or leave every edge into it unconditional.`,
+        ),
       });
     }
   }
@@ -1274,7 +1469,10 @@ export function validateGraph(
     const node = graph.nodes.find((entry) => entry.id === id);
     problems.push({
       level: "warning",
-      message: `"${node?.label ?? id}" is never reached from Start.`,
+      message: t(
+          `"${node?.label ?? id}" không bao giờ được tới từ Start.`,
+          `"${node?.label ?? id}" is never reached from Start.`,
+        ),
     });
   }
 
@@ -1288,9 +1486,14 @@ export function validateGraph(
     if (locked.length > 1) {
       problems.push({
         level: "error",
-        message: `Node "${node.id}" has more than one locked skill: ${locked
-          .map((skill) => `"${skill}"`)
-          .join(", ")}.`,
+        message: t(
+          `Node "${node.id}" có nhiều hơn một skill bị khoá: ${locked
+            .map((skill) => `"${skill}"`)
+            .join(", ")}.`,
+          `Node "${node.id}" has more than one locked skill: ${locked
+            .map((skill) => `"${skill}"`)
+            .join(", ")}.`,
+        ),
       });
     }
   }

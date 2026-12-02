@@ -18,6 +18,8 @@ import {
   type GraphNode,
 } from "./lib/graph";
 import { EdgeConfig, NodeAdvanced } from "./node-config";
+import { useSettings } from "@get-bb/plugin-sdk/app";
+import { toLang } from "../../i18n";
 import { useT } from "../use-t";
 
 // member/subgraph chưa có cấu hình trong phần (a): chỉ tạo được 4 loại này; node cũ giữ nguyên loại.
@@ -42,6 +44,7 @@ export function FlowEditor({
   onClose: () => void;
 }) {
   const t = useT();
+  const lang = toLang(useSettings().values?.language);
   const [history, setHistory] = useState({ draft: graph, past: [] as Graph[] });
   const draft = history.draft;
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -50,7 +53,7 @@ export function FlowEditor({
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(graph), [draft, graph]);
-  const problems = useMemo(() => validateGraph(draft, resolve), [draft, resolve]);
+  const problems = useMemo(() => validateGraph(draft, resolve, undefined, undefined, lang), [draft, resolve, lang]);
   // Ô nhập đã kẹp số, nhưng tên field sai mẫu thì schema vẫn từ chối: báo sớm thay vì để server báo lúc lưu.
   const schemaIssue = useMemo(() => {
     const r = graphSchema.safeParse(draft);

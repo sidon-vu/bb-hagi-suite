@@ -1732,7 +1732,7 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
       const graph = resolveGraph(id);
       if (!graph) return { graph: null, problems: [] };
       const isLockedSkill = lockedSkillPredicate(await skillCatalog(null));
-      return { graph, problems: validateGraph(graph, resolveGraph, isLockedSkill) };
+      return { graph, problems: validateGraph(graph, resolveGraph, isLockedSkill, [], lang()) };
     },
     saveGraph: async ({ graph, threadId }) => {
       const projectId = await projectOfThread(threadId);
@@ -1740,7 +1740,7 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
       const saved = store.saveGraph(graph, Date.now());
       publish();
       const isLockedSkill = lockedSkillPredicate(await skillCatalog(projectId));
-      return { graph: saved, problems: validateGraph(saved, resolveGraph, isLockedSkill) };
+      return { graph: saved, problems: validateGraph(saved, resolveGraph, isLockedSkill, [], lang()) };
     },
     deleteGraph: ({ id }) => {
       store.deleteGraph(id);
@@ -1951,7 +1951,7 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
           const graph = rest[0] ? resolveGraph(rest[0]) : null;
           if (!graph) return fail(t("Không tìm thấy flow.", "Graph not found."));
           const isLockedSkill = lockedSkillPredicate(await skillCatalog(ctx.projectId ?? null));
-          return ok(describeGraph(graph, validateGraph(graph, resolveGraph, isLockedSkill), lang()));
+          return ok(describeGraph(graph, validateGraph(graph, resolveGraph, isLockedSkill, [], lang()), lang()));
         }
         case "run": {
           const [graphId, ...task] = rest;
