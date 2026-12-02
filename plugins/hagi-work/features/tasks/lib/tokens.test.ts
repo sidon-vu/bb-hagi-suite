@@ -1,16 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseTokens, tokenFor } from "./tokens.ts";
+import { tokenFor, tokenMap } from "./tokens.ts";
 
-test("parseTokens đọc owner=token, xuống dòng hoặc dấu chấm phẩy, owner không phân biệt hoa thường", () => {
-  const m = parseTokens("Prj88-Hub=aaa\nsidon-vu = bbb;  bad line ;=x; owner=");
+test("tokenMap bỏ cặp thiếu owner hoặc token, owner không phân biệt hoa thường", () => {
+  const m = tokenMap([
+    { owner: " Prj88-Hub ", token: " aaa " },
+    { owner: "sidon-vu", token: "" },
+    { owner: "", token: "ccc" },
+    { owner: undefined, token: undefined },
+  ]);
   assert.equal(m.get("prj88-hub"), "aaa");
-  assert.equal(m.get("sidon-vu"), "bbb");
-  assert.equal(m.size, 2);
+  assert.equal(m.size, 1);
 });
 
 test("tokenFor chọn token theo owner của repo, null khi owner chưa khai", () => {
-  const m = parseTokens("prj88-hub=aaa");
+  const m = tokenMap([{ owner: "prj88-hub", token: "aaa" }]);
   assert.equal(tokenFor(m, "prj88-hub/santaikhoan"), "aaa");
   assert.equal(tokenFor(m, "other/repo"), null);
   assert.equal(tokenFor(m, null), null);

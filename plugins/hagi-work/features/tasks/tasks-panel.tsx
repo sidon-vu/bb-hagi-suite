@@ -85,7 +85,7 @@ export function TasksPanel(_props: PluginNavPanelProps) {
   }
   if (state.selectedId && !state.repo) notes.push(t("Chưa ghép được repo GitHub cho lựa chọn này, chỉ hiện việc BB.", "No GitHub repo matched for this choice, so only BB tasks show."));
   if (state.selectedId && !state.tracker) notes.push(t("Project này chưa liên kết project BB Tasks. Trong BB Tasks, sửa project và liên kết BB project này.", "No BB Tasks project is linked to this project yet. In BB Tasks, edit the project and link this BB project."));
-  if (state.repo && !state.hasToken) notes.push(t("Chưa có token cho owner của repo này: thêm dòng owner=token trong cài đặt hagi-work.", "No token for this repo's owner yet: add an owner=token line in hagi-work settings."));
+  if (state.repo && !state.hasToken) notes.push(t("Chưa có token cho owner của repo này: điền owner và token vào một cặp ô githubOwner / githubToken trong cài đặt hagi-work.", "No token for this repo's owner yet: fill the owner and token into one githubOwner / githubToken pair in hagi-work settings."));
 
   const last = state.last;
   const status = state.repo ? (

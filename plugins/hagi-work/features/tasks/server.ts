@@ -11,11 +11,17 @@ import { getIssueState, listOpenIssues, setIssueState } from "./lib/github";
 import { issueDescription, pendingAction, planSync, statusAfterGithubClosed } from "./lib/reconcile";
 import { githubRepoOf } from "./lib/repo";
 import { groupEntries, overrideKey, parseOverrides, type Checkout, type Entry } from "./lib/checkouts";
-import { parseTokens, tokenFor } from "./lib/tokens";
+import { tokenFor, tokenMap } from "./lib/tokens";
 import { createStore, MIGRATIONS } from "./lib/store";
 import { MIGRATIONS as FLOW_MIGRATIONS } from "../flows/lib/store";
 
-export type TasksConfig = { tasks: boolean; githubToken?: string; repoOverrides?: string };
+// Năm cặp ô token: githubOwner1..5 (tên owner) và githubToken1..5 (token, secret).
+type Slot = 1 | 2 | 3 | 4 | 5;
+const SLOTS: Slot[] = [1, 2, 3, 4, 5];
+export type TasksConfig = { tasks: boolean; repoOverrides?: string } & { [N in Slot as `githubOwner${N}`]?: string } & { [N in Slot as `githubToken${N}`]?: string };
+
+// Token theo owner: cặp nào thiếu owner hoặc token thì bỏ qua.
+const tokensOf = (cfg: TasksConfig) => tokenMap(SLOTS.map((n) => ({ owner: cfg[`githubOwner${n}`], token: cfg[`githubToken${n}`] })));
 
 /** Cài đặt của tính năng. Trả về mô tả để server.ts gộp chung một lần define. */
 export function tasksSettings(l: Lang) {
@@ -38,15 +44,16 @@ export function tasksSettings(l: Lang) {
       }),
       default: "",
     },
-    githubToken: {
-      type: "string",
-      label: pick(l, { vi: "Token GitHub theo owner", en: "GitHub tokens by owner" }),
-      description: pick(l, {
-        vi: "Mỗi dòng một owner, dạng owner=token (hoặc cách nhau bằng dấu chấm phẩy). Repo nào dùng token của owner đó. Lưu kín trên máy, không hiện lại.",
-        en: "One owner per line, as owner=token (or separated by semicolons). Each repo uses its owner's token. Stored locally, never shown again.",
-      }),
-      secret: true,
-    },
+    githubOwner1: { type: "string", label: pick(l, { vi: "Owner GitHub 1", en: "GitHub owner 1" }), description: pick(l, { vi: "Tên owner GitHub, ví dụ prj88-hub. Để trống nếu không dùng ô này.", en: "GitHub owner name, e.g. prj88-hub. Leave empty if unused." }), default: "" },
+    githubToken1: { type: "string", label: pick(l, { vi: "Token của owner 1", en: "Token for owner 1" }), description: pick(l, { vi: "Token GitHub của owner ở ô trên. Lưu kín, không hiện lại.", en: "GitHub token for the owner above. Stored secretly, never shown again." }), secret: true },
+    githubOwner2: { type: "string", label: pick(l, { vi: "Owner GitHub 2", en: "GitHub owner 2" }), description: pick(l, { vi: "Tên owner GitHub. Để trống nếu không dùng ô này.", en: "GitHub owner name. Leave empty if unused." }), default: "" },
+    githubToken2: { type: "string", label: pick(l, { vi: "Token của owner 2", en: "Token for owner 2" }), description: pick(l, { vi: "Token GitHub của owner ở ô trên. Lưu kín, không hiện lại.", en: "GitHub token for the owner above. Stored secretly, never shown again." }), secret: true },
+    githubOwner3: { type: "string", label: pick(l, { vi: "Owner GitHub 3", en: "GitHub owner 3" }), description: pick(l, { vi: "Tên owner GitHub. Để trống nếu không dùng ô này.", en: "GitHub owner name. Leave empty if unused." }), default: "" },
+    githubToken3: { type: "string", label: pick(l, { vi: "Token của owner 3", en: "Token for owner 3" }), description: pick(l, { vi: "Token GitHub của owner ở ô trên. Lưu kín, không hiện lại.", en: "GitHub token for the owner above. Stored secretly, never shown again." }), secret: true },
+    githubOwner4: { type: "string", label: pick(l, { vi: "Owner GitHub 4", en: "GitHub owner 4" }), description: pick(l, { vi: "Tên owner GitHub. Để trống nếu không dùng ô này.", en: "GitHub owner name. Leave empty if unused." }), default: "" },
+    githubToken4: { type: "string", label: pick(l, { vi: "Token của owner 4", en: "Token for owner 4" }), description: pick(l, { vi: "Token GitHub của owner ở ô trên. Lưu kín, không hiện lại.", en: "GitHub token for the owner above. Stored secretly, never shown again." }), secret: true },
+    githubOwner5: { type: "string", label: pick(l, { vi: "Owner GitHub 5", en: "GitHub owner 5" }), description: pick(l, { vi: "Tên owner GitHub. Để trống nếu không dùng ô này.", en: "GitHub owner name. Leave empty if unused." }), default: "" },
+    githubToken5: { type: "string", label: pick(l, { vi: "Token của owner 5", en: "Token for owner 5" }), description: pick(l, { vi: "Token GitHub của owner ở ô trên. Lưu kín, không hiện lại.", en: "GitHub token for the owner above. Stored secretly, never shown again." }), secret: true },
   } as const;
 }
 
@@ -152,7 +159,7 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
 
   async function doSync(): Promise<SyncSummary[]> {
     const cfg = await config();
-    const tokens = parseTokens(cfg.githubToken);
+    const tokens = tokensOf(cfg);
     if (!tokens.size) return [];
     const l = lang();
     // Repo nào không có token của owner thì bỏ qua (không đồng bộ, không báo lỗi).
@@ -250,7 +257,7 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
         id: p.id, name: p.projectName, repo: p.repo, linked: !!p.tracker, machines: p.machines, unmatched: p.unmatched,
       }));
       const base = {
-        hasToken: !!tokenFor(parseTokens(cfg.githubToken), selected?.repo ?? null),
+        hasToken: !!tokenFor(tokensOf(cfg), selected?.repo ?? null),
         projects,
         selectedId: selected?.id ?? null,
         repo: selected?.repo ?? null,
@@ -281,7 +288,7 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
 
     tasks_sync: async () => {
       const l = lang();
-      if (!parseTokens((await config()).githubToken).size) return { ok: false, message: pick(l, { vi: "Chưa có token GitHub trong cài đặt.", en: "No GitHub token in settings yet." }) };
+      if (!tokensOf(await config()).size) return { ok: false, message: pick(l, { vi: "Chưa có token GitHub trong cài đặt.", en: "No GitHub token in settings yet." }) };
       const results = await sync();
       if (!results.length) {
         return { ok: false, message: pick(l, { vi: "Chưa project nào vừa có repo GitHub vừa liên kết BB Tasks.", en: "No project has both a GitHub repo and a linked BB Tasks project." }) };
@@ -302,7 +309,7 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
       const cfg = await config();
       const l = lang();
       const link = store.linkByTask(taskId);
-      const token = link ? tokenFor(parseTokens(cfg.githubToken), link.repo) : null;
+      const token = link ? tokenFor(tokensOf(cfg), link.repo) : null;
       if (!link || !token) {
         return { ok: false, message: pick(l, { vi: "Việc này chưa gắn issue GitHub, hoặc chưa có token.", en: "This task has no GitHub issue, or no token is set." }) };
       }

@@ -1,12 +1,13 @@
-// Token GitHub theo owner: mỗi dòng (hoặc cách nhau bằng `;`) một cặp `owner=token`. Owner không phân biệt hoa thường.
-// Dòng sai bị bỏ qua, không báo lỗi để không làm hỏng cả bảng.
-export function parseTokens(text: string | undefined): Map<string, string> {
+// Token GitHub theo owner: mỗi cặp (owner, token) là một ô cài đặt. Owner không phân biệt hoa thường.
+// Cặp thiếu owner hoặc token thì bỏ qua.
+export type TokenSlot = { owner?: string; token?: string };
+
+export function tokenMap(slots: TokenSlot[]): Map<string, string> {
   const out = new Map<string, string>();
-  for (const part of (text ?? "").split(/[\n;]/)) {
-    const eq = part.indexOf("=");
-    const owner = part.slice(0, eq).trim().toLowerCase();
-    const token = part.slice(eq + 1).trim();
-    if (eq > 0 && token && /^[\w.-]+$/.test(owner)) out.set(owner, token);
+  for (const s of slots) {
+    const owner = s.owner?.trim().toLowerCase() ?? "";
+    const token = s.token?.trim() ?? "";
+    if (owner && token) out.set(owner, token);
   }
   return out;
 }
