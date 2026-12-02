@@ -1,5 +1,6 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { registerFlows } from "./features/flows/server";
+import { registerTasks, tasksSettings } from "./features/tasks/server";
 import { languageSetting, pick, toLang, type Lang } from "./i18n";
 
 export default async function plugin(bb: BbPluginApi) {
@@ -20,7 +21,9 @@ export default async function plugin(bb: BbPluginApi) {
       }),
       default: false,
     },
+    ...tasksSettings(l),
   });
   // Đăng ký lúc nạp: tắt thì không có tool/lệnh/dịch vụ nào chạy. shortcut: đổi công tắc cần reload, đủ cho 1 người dùng.
   if ((await settings.get()).flows === true) registerFlows(bb, () => lang);
+  if ((await settings.get()).tasks === true) registerTasks(bb, () => lang, () => settings.get());
 }
