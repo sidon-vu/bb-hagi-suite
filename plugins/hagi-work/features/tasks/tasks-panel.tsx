@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRealtime, useRpc, useSettings, type PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import { REALTIME, TASK_STATUSES, type TaskRow, type TaskStatusName, type TasksState } from "./contract";
-import type { rpcContract } from "./contract";
+import type { rpcContract } from "./rpc";
 import { useT } from "../use-t";
 
 export const TASKS_PANEL_PATH = "tasks";

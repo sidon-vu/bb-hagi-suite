@@ -4,7 +4,8 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { pick, type Lang } from "../../i18n";
-import { REALTIME, rpcContract, TASK_STATUSES, type SyncSummary } from "./contract";
+import { REALTIME, TASK_STATUSES, type SyncSummary } from "./contract";
+import { rpcContract } from "./rpc";
 import { getIssueState, listOpenIssues, setIssueState } from "./lib/github";
 import { issueDescription, pendingAction, planSync, statusAfterGithubClosed } from "./lib/reconcile";
 import { createStore, MIGRATIONS } from "./lib/store";
