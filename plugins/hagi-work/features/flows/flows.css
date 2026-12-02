@@ -111,3 +111,14 @@
 .hagi-flowpage__actions { display: flex; gap: 8px; }
 .hagi-flowpage__main code { padding: 1px 4px; border-radius: 4px; background: var(--muted); }
 @media (max-width: 720px) { .hagi-flowpage { flex-direction: column; } .hagi-flowpage__list { flex: none; } }
+
+/* Trình sửa flow (bước 3a). */
+.hagi-flowedit { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.hagi-flowedit__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.hagi-flowedit__bar > .hagi-flow__input:first-child { flex: 1 1 200px; }
+.hagi-flowedit__select { flex: 0 1 220px; }
+.hagi-flowedit__hint { flex: 1 1 100%; }
+.hagi-flowedit__card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+.hagi-flowedit__field { display: flex; flex-direction: column; gap: 2px; }
+.hagi-flowedit__field textarea { resize: vertical; font-family: inherit; }
+.hagi-flowedit__edge { display: flex; align-items: center; gap: 8px; min-width: 0; }

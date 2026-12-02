@@ -170,6 +170,11 @@ export const rpcContract = defineRpcContract({
     input: z.object({ id: z.string() }),
     output: z.object({ ok: z.boolean() }),
   },
+  // hagi-work: ô chọn dự án trong trình sửa (trang navPanel không có projectId).
+  listProjects: {
+    input: z.null(),
+    output: z.object({ projects: z.array(z.object({ id: z.string(), name: z.string() })) }),
+  },
   cloneTemplate: {
     input: z.object({ templateId: z.string(), id: z.string(), name: z.string() }),
     output: z.object({ graph: graphSchema }),
@@ -1742,6 +1747,9 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
       publish();
       return { ok: true };
     },
+    listProjects: async () => ({
+      projects: (await bb.sdk.projects.list({ includePersonal: true })).map((p) => ({ id: p.id, name: p.name })),
+    }),
     cloneTemplate: ({ templateId, id, name }) => {
       const template = TEMPLATES.find((entry) => entry.id === templateId);
       if (!template) throw new Error(`Unknown template ${templateId}`);

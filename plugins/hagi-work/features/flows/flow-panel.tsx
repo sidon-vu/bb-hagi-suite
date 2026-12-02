@@ -1,20 +1,21 @@
 // Trang "Flow" ở thanh trái: danh sách flow (của dự án / dùng chung / mẫu), xem sơ đồ, dùng mẫu, xoá, xem các run gần đây.
-// Ý tưởng từ graph-studio graph-studio-panel.tsx + graph-picker.tsx (MIT, sajov 532ed9f); viết gọn lại, chưa có trình sửa (bước 3).
+// Ý tưởng từ graph-studio graph-studio-panel.tsx + graph-picker.tsx (MIT, sajov 532ed9f); viết gọn lại. Trình sửa: flow-editor.tsx (bước 3a).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useBbContext, useBbNavigate, useRealtime, useRpc, type PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import type { Graph } from "./lib/graph";
 import type { RunDto, rpcContract } from "./server";
 import { GraphCanvas } from "./graph-canvas";
+import { FlowEditor, type ProjectOption } from "./flow-editor";
 import { REALTIME, RunView, isLive, runStatusText, useFlowsOn } from "./run-card";
 import { useT } from "../use-t";
 
 export const FLOW_PANEL_PATH = "flow";
 
-/** subPath: "" | "graphs/<id>" | "runs/<id>" (đã mã hoá %). */
-function parseSubPath(subPath: string): { kind: "graph" | "run" | null; id: string } {
-  const [kind, id] = subPath.split("/");
-  if ((kind === "graphs" || kind === "runs") && id) return { kind: kind === "graphs" ? "graph" : "run", id: decodeURIComponent(id) };
-  return { kind: null, id: "" };
+/** subPath: "" | "graphs/<id>" | "graphs/<id>/edit" | "runs/<id>" (đã mã hoá %). */
+function parseSubPath(subPath: string): { kind: "graph" | "run" | null; id: string; edit: boolean } {
+  const [kind, id, mode] = subPath.split("/");
+  if ((kind === "graphs" || kind === "runs") && id) return { kind: kind === "graphs" ? "graph" : "run", id: decodeURIComponent(id), edit: kind === "graphs" && mode === "edit" };
+  return { kind: null, id: "", edit: false };
 }
 
 export function FlowPanel({ subPath }: PluginNavPanelProps) {
@@ -26,6 +27,7 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
   const [graphs, setGraphs] = useState<Graph[] | null>(null);
   const [templateIds, setTemplateIds] = useState<Set<string>>(new Set());
   const [runs, setRuns] = useState<RunDto[]>([]);
+  const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const current = parseSubPath(subPath);
@@ -37,12 +39,14 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
       (e) => setError(String(e?.message ?? e)),
     );
     rpc.call("listRuns", { threadId: null }).then((r) => setRuns(r.runs.slice(0, 20)), () => {});
+    rpc.call("listProjects", null).then((r) => setProjects(r.projects), () => {});
   }, [rpc, on]);
   useEffect(refetch, [refetch]);
   useRealtime(REALTIME, refetch);
   useEffect(() => setConfirmDelete(false), [subPath]);
 
-  const open = (kind: "graphs" | "runs", id: string) => navigate.toPluginPanel(FLOW_PANEL_PATH, { subPath: `${kind}/${id}` });
+  const open = (kind: "graphs" | "runs", id: string, edit = false) =>
+    navigate.toPluginPanel(FLOW_PANEL_PATH, { subPath: `${kind}/${id}${edit ? "/edit" : ""}` });
 
   // Có dự án đang chọn thì chỉ hiện flow của dự án đó + flow dùng chung.
   const visible = useMemo(
@@ -62,7 +66,8 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
       // Flow riêng từng dự án: bản sao thuộc dự án đang chọn.
       if (projectId) await rpc.call("saveGraph", { graph: { ...made, projectId }, threadId: null });
       refetch();
-      open("graphs", id);
+      // Mở thẳng trình sửa: ở đây chọn dự án cho bản sao (trang này không biết dự án đang chọn).
+      open("graphs", id, true);
     } catch (e) {
       setError(String((e as Error).message ?? e));
     }
@@ -110,7 +115,20 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
 
       <section className="hagi-flowpage__main">
         {error ? <p className="hagi-flow__error">{error}</p> : null}
-        {graph ? (
+        {graph && current.edit && !templateIds.has(graph.id) ? (
+          <FlowEditor
+            key={graph.id}
+            graph={graph}
+            projects={projects}
+            resolve={(id) => (graphs ?? []).find((g) => g.id === id) ?? null}
+            onSave={async (next) => {
+              await rpc.call("saveGraph", { graph: next, threadId: null });
+              refetch();
+              open("graphs", graph.id);
+            }}
+            onClose={() => open("graphs", graph.id)}
+          />
+        ) : graph ? (
           <>
             <div className="hagi-flow__head">
               <span className="hagi-flow__name">{graph.name}</span>
@@ -122,9 +140,12 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
               {templateIds.has(graph.id) ? (
                 <button type="button" className="hagi-flow__btn hagi-flow__btn--primary" onClick={() => use(graph)}>{t("Dùng mẫu này", "Use template")}</button>
               ) : (
-                <button type="button" className="hagi-flow__btn hagi-flow__btn--danger" onClick={() => remove(graph)}>
-                  {confirmDelete ? t("Bấm lần nữa để xoá", "Press again to delete") : t("Xoá flow", "Delete flow")}
-                </button>
+                <>
+                  <button type="button" className="hagi-flow__btn hagi-flow__btn--primary" onClick={() => open("graphs", graph.id, true)}>{t("Sửa", "Edit")}</button>
+                  <button type="button" className="hagi-flow__btn hagi-flow__btn--danger" onClick={() => remove(graph)}>
+                    {confirmDelete ? t("Bấm lần nữa để xoá", "Press again to delete") : t("Xoá flow", "Delete flow")}
+                  </button>
+                </>
               )}
             </div>
             <p className="hagi-flow__muted">
