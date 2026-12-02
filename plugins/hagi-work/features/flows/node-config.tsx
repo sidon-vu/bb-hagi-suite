@@ -1,7 +1,7 @@
 // Trình sửa flow, phần (b): cấu hình đầy đủ cho node và đường nối. Dùng bởi flow-editor.tsx.
 // Các ràng buộc (min/max, tên field) lấy từ nodeSchema/fieldSchema trong lib/graph.ts; nhập sai thì ô tự kẹp lại.
 //
-// shortcut: skills chọn từ danh sách của dự án đang chọn (listSkills, environmentId null → bỏ sót skill chỉ có trong worktree); không có danh sách thì gõ tay; chưa có ô tìm/nhóm theo phạm vi.
+// shortcut: skills chọn từ danh sách skill (dự án đang chọn → dự án của flow → dự án cá nhân; listSkills, environmentId null → bỏ sót skill chỉ có trong worktree); không có danh sách thì gõ tay; chưa có ô tìm/nhóm theo phạm vi.
 // shortcut: chưa có model dự phòng (fallback) và model theo tài khoản (chờ hagi-ledger); fan-out/handoff chỉ gợi ý field của node nguồn (khoá dạng "node.field" của flow cũ vẫn giữ); thêm khi cần.
 import { useT } from "../use-t";
 import {

@@ -1843,11 +1843,14 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
       // Skills are resolved per project + environment: a thread gives both, a
       // bare projectId (the Flow page) gives the project only. A failure here
       // is informational: the editor still lets the user type a skill id by hand.
-      if (!threadId && !projectId) return { skills: [], error: "No thread selected." };
       try {
         const thread = projectId || !threadId ? null : await bb.sdk.threads.get({ threadId });
+        // Neither given (a shared flow on the Flow page): the personal project, which holds the user's own skills.
+        const personal = projectId || thread ? null : (await bb.sdk.projects.list({ includePersonal: true })).find((p) => p.kind === "personal");
+        const resolved = projectId ?? thread?.projectId ?? personal?.id;
+        if (!resolved) return { skills: [], error: "No project selected." };
         const { skills } = await bb.sdk.skills.list({
-          projectId: projectId ?? thread!.projectId,
+          projectId: resolved,
           environmentId: thread?.environmentId ?? null,
         });
         return {

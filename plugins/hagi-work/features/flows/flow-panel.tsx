@@ -54,11 +54,12 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
   useEffect(() => {
     if (on && current.edit) rpc.call("listModels", null).then((r) => setProviders(r.providers), () => {});
   }, [rpc, on, current.edit]);
-  // Skill theo dự án đang chọn; không có dự án thì để rỗng (ô gõ tay vẫn dùng được).
+  // Skill theo dự án đang chọn, không có thì theo dự án của flow, không có nữa thì server dùng dự án cá nhân.
+  const skillProject = projectId ?? (graphs ?? []).find((g) => g.id === current.id)?.projectId ?? null;
   useEffect(() => {
-    if (!on || !current.edit || !projectId) return;
-    rpc.call("listSkills", { threadId: null, projectId }).then((r) => setSkills(r.skills), () => {});
-  }, [rpc, on, current.edit, projectId]);
+    if (!on || !current.edit) return;
+    rpc.call("listSkills", { threadId: null, projectId: skillProject }).then((r) => setSkills(r.skills), () => {});
+  }, [rpc, on, current.edit, skillProject]);
 
   const open = (kind: "graphs" | "runs" | "roles", id: string, edit = false) =>
     navigate.toPluginPanel(FLOW_PANEL_PATH, { subPath: `${kind}/${id}${edit ? "/edit" : ""}` });
