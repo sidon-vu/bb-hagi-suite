@@ -492,7 +492,9 @@ function StepView({ data }: NodeProps<StepNode>) {
             <span
               key={chip.key}
               className={cn(
-                "shrink-0 truncate rounded-[4px] px-1 text-[9px] leading-[14px]",
+                // Chip "dùng model của thread" co lại trước, để chip field/skill bên cạnh không bị cắt.
+                chip.quiet ? "min-w-0 shrink" : "shrink-0",
+                "truncate rounded-[4px] px-1 text-[9px] leading-[14px]",
                 chip.strong
                   ? "max-w-[92px] font-medium text-foreground"
                   : "bg-muted text-muted-foreground",
