@@ -238,7 +238,8 @@ export const rpcContract = defineRpcContract({
   },
   /** Skills available in a thread's project/environment, for the node editor. */
   listSkills: {
-    input: z.object({ threadId: z.string().nullable().default(null) }),
+    // projectId (trang Flow, không có thread) thắng threadId.
+    input: z.object({ threadId: z.string().nullable().default(null), projectId: z.string().nullable().default(null) }),
     output: z.object({
       skills: z.array(
         z.object({
@@ -1838,16 +1839,16 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
       requestStop(runId);
       return { run: toDto(runId) };
     },
-    listSkills: async ({ threadId }) => {
-      // Skills are resolved per project + environment, so they need a thread
-      // for context. A failure here is informational: the editor still lets
-      // the user type a skill id by hand.
-      if (!threadId) return { skills: [], error: "No thread selected." };
+    listSkills: async ({ threadId, projectId }) => {
+      // Skills are resolved per project + environment: a thread gives both, a
+      // bare projectId (the Flow page) gives the project only. A failure here
+      // is informational: the editor still lets the user type a skill id by hand.
+      if (!threadId && !projectId) return { skills: [], error: "No thread selected." };
       try {
-        const thread = await bb.sdk.threads.get({ threadId });
+        const thread = projectId || !threadId ? null : await bb.sdk.threads.get({ threadId });
         const { skills } = await bb.sdk.skills.list({
-          projectId: thread.projectId,
-          environmentId: thread.environmentId ?? null,
+          projectId: projectId ?? thread!.projectId,
+          environmentId: thread?.environmentId ?? null,
         });
         return {
           skills: skills.map((skill) => ({

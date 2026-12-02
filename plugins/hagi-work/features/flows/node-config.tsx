@@ -1,7 +1,7 @@
 // Trình sửa flow, phần (b): cấu hình đầy đủ cho node và đường nối. Dùng bởi flow-editor.tsx.
 // Các ràng buộc (min/max, tên field) lấy từ nodeSchema/fieldSchema trong lib/graph.ts; nhập sai thì ô tự kẹp lại.
 //
-// shortcut: skills nhập tay (phân cách dấu phẩy), chưa có danh sách chọn từ skill-catalog; thêm khi cần.
+// shortcut: skills chọn từ danh sách của dự án đang chọn (listSkills, environmentId null → bỏ sót skill chỉ có trong worktree); không có danh sách thì gõ tay; chưa có ô tìm/nhóm theo phạm vi.
 // shortcut: chưa có model dự phòng (fallback) và model theo tài khoản (chờ hagi-ledger); fan-out/handoff chỉ gợi ý field của node nguồn (khoá dạng "node.field" của flow cũ vẫn giữ); thêm khi cần.
 import { useT } from "../use-t";
 import {
@@ -33,9 +33,13 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
 
 export type ProviderOption = { id: string; name: string; models: { model: string; name: string }[] };
 
-export function NodeAdvanced({ node, roles, providers, onPatch }: { node: GraphNode; roles: Role[]; providers: ProviderOption[]; onPatch: (patch: Partial<GraphNode>) => void }) {
+export type SkillOption = { id: string; name: string; description: string | null };
+
+export function NodeAdvanced({ node, roles, providers, skills, onPatch }: { node: GraphNode; roles: Role[]; providers: ProviderOption[]; skills: SkillOption[]; onPatch: (patch: Partial<GraphNode>) => void }) {
   const t = useT();
   const works = node.kind === "agent" || node.kind === "dialog";
+  // Danh sách rỗng (chưa chọn dự án / lỗi) → ô gõ tay. Skill đã lưu mà không có trong danh sách vẫn hiện để bỏ chọn được.
+  const skillNames = skills.length === 0 ? [] : [...new Set([...skills.map((s) => s.name), ...node.skills])].sort();
   const models = providers.find((p) => p.id === node.providerId)?.models ?? [];
   const setField = (i: number, patch: Partial<GraphField>) =>
     onPatch({ fields: node.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
@@ -86,15 +90,40 @@ export function NodeAdvanced({ node, roles, providers, onPatch }: { node: GraphN
             </select>
           </label>
         ) : null}
-        <label className="hagi-flowedit__field">
-          <span className="hagi-flow__muted">{t("Skills (cách nhau bằng dấu phẩy, tối đa 8)", "Skills (comma separated, max 8)")}</span>
-          <input
-            className="hagi-flow__input"
-            defaultValue={node.skills.join(", ")}
-            key={node.id}
-            onBlur={(e) => onPatch({ skills: splitList(e.target.value).slice(0, 8) })}
-          />
-        </label>
+        {skillNames.length > 0 ? (
+          <fieldset className="hagi-flowedit__field">
+            <legend className="hagi-flow__muted">{t(`Skills (đã chọn ${node.skills.length}/8)`, `Skills (${node.skills.length}/8 selected)`)}</legend>
+            <div style={{ maxHeight: 160, overflowY: "auto" }}>
+              {skillNames.map((name) => {
+                const on = node.skills.includes(name);
+                const info = skills.find((s) => s.name === name);
+                return (
+                  <label key={name} title={info?.description ?? undefined} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      // Đủ 8 thì chỉ cho bỏ chọn (giới hạn của nodeSchema).
+                      disabled={!on && node.skills.length >= 8}
+                      onChange={() => onPatch({ skills: on ? node.skills.filter((s) => s !== name) : [...node.skills, name] })}
+                    />
+                    <span>{name}</span>
+                    {info ? null : <span className="hagi-flow__muted">({t("không có trong danh sách", "not in the list")})</span>}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        ) : (
+          <label className="hagi-flowedit__field">
+            <span className="hagi-flow__muted">{t("Skills (cách nhau bằng dấu phẩy, tối đa 8)", "Skills (comma separated, max 8)")}</span>
+            <input
+              className="hagi-flow__input"
+              defaultValue={node.skills.join(", ")}
+              key={node.id}
+              onBlur={(e) => onPatch({ skills: splitList(e.target.value).slice(0, 8) })}
+            />
+          </label>
+        )}
 
         <div className="hagi-flowedit__grid">
           <NumberField label={t("Số lần tối đa vào node", "Max visits")} value={node.maxVisits} min={1} max={50} onChange={(n) => onPatch({ maxVisits: n })} />

@@ -6,7 +6,7 @@ import type { Graph, Role } from "./lib/graph";
 import type { RunDto, rpcContract } from "./server";
 import { GraphCanvas } from "./graph-canvas";
 import { FlowEditor, type ProjectOption } from "./flow-editor";
-import type { ProviderOption } from "./node-config";
+import type { ProviderOption, SkillOption } from "./node-config";
 import { RolesManager } from "./roles-manager";
 import { REALTIME, RunView, isLive, runStatusText, useFlowsOn } from "./run-card";
 import { useT } from "../use-t";
@@ -32,6 +32,7 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [providers, setProviders] = useState<ProviderOption[]>([]);
+  const [skills, setSkills] = useState<SkillOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const current = parseSubPath(subPath);
@@ -53,6 +54,11 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
   useEffect(() => {
     if (on && current.edit) rpc.call("listModels", null).then((r) => setProviders(r.providers), () => {});
   }, [rpc, on, current.edit]);
+  // Skill theo dự án đang chọn; không có dự án thì để rỗng (ô gõ tay vẫn dùng được).
+  useEffect(() => {
+    if (!on || !current.edit || !projectId) return;
+    rpc.call("listSkills", { threadId: null, projectId }).then((r) => setSkills(r.skills), () => {});
+  }, [rpc, on, current.edit, projectId]);
 
   const open = (kind: "graphs" | "runs" | "roles", id: string, edit = false) =>
     navigate.toPluginPanel(FLOW_PANEL_PATH, { subPath: `${kind}/${id}${edit ? "/edit" : ""}` });
@@ -140,6 +146,7 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
             projects={projects}
             roles={roles}
             providers={providers}
+            skills={skills}
             resolve={(id) => (graphs ?? []).find((g) => g.id === id) ?? null}
             onSave={async (next) => {
               await rpc.call("saveGraph", { graph: next, threadId: null });
