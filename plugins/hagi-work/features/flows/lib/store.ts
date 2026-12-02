@@ -3,7 +3,7 @@
 // One append-only migration list, per the SDK's rule that shipped statements
 // are never reordered or edited.
 import type { Database } from "better-sqlite3";
-import { graphSchema, type Graph } from "./graph";
+import { graphSchema, roleSchema, type Graph, type Role } from "./graph";
 
 export const MIGRATIONS = [
   `CREATE TABLE IF NOT EXISTS graphs (
@@ -127,6 +127,12 @@ export const MIGRATIONS = [
      SELECT run_id, 0, node_id, visit, attempt, message_id, event_cursor FROM member_calls`,
   `DROP TABLE member_calls`,
   `ALTER TABLE member_calls_v2 RENAME TO member_calls`,
+  // hagi-work: reusable roles (instructions shared by nodes).
+  `CREATE TABLE IF NOT EXISTS roles (
+     id TEXT PRIMARY KEY,
+     json TEXT NOT NULL,
+     updated_at INTEGER NOT NULL
+   )`,
 ];
 
 export type RunStatus =
@@ -191,6 +197,13 @@ export function createStore(db: Database) {
      ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`,
   );
   const deleteGraphStmt = db.prepare(`DELETE FROM graphs WHERE id = ?`);
+  const listRolesStmt = db.prepare(`SELECT json FROM roles ORDER BY updated_at DESC`);
+  const getRoleStmt = db.prepare(`SELECT json FROM roles WHERE id = ?`);
+  const upsertRoleStmt = db.prepare(
+    `INSERT INTO roles (id, json, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`,
+  );
+  const deleteRoleStmt = db.prepare(`DELETE FROM roles WHERE id = ?`);
 
   const insertRunStmt = db.prepare(
     `INSERT INTO runs (id, graph_id, graph_json, thread_id, project_id, input, status, state_json, error, created_at, updated_at)
@@ -344,6 +357,25 @@ export function createStore(db: Database) {
     },
     deleteGraph(id: string) {
       deleteGraphStmt.run(id);
+    },
+    listRoles(): Role[] {
+      return (listRolesStmt.all() as Array<{ json: string }>).flatMap((row) => {
+        const parsed = roleSchema.safeParse(JSON.parse(row.json));
+        return parsed.success ? [parsed.data] : [];
+      });
+    },
+    getRole(id: string): Role | null {
+      const row = getRoleStmt.get(id) as { json: string } | undefined;
+      if (!row) return null;
+      const parsed = roleSchema.safeParse(JSON.parse(row.json));
+      return parsed.success ? parsed.data : null;
+    },
+    saveRole(role: Role, now: number): Role {
+      upsertRoleStmt.run(role.id, JSON.stringify(role), now);
+      return role;
+    },
+    deleteRole(id: string) {
+      deleteRoleStmt.run(id);
     },
 
     insertRun(row: RunRow) {

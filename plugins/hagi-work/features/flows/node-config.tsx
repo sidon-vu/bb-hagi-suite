@@ -11,6 +11,7 @@ import {
   type GraphEdge,
   type GraphField,
   type GraphNode,
+  type Role,
 } from "./lib/graph";
 
 /** Số nguyên trong [min, max]; ô trống hoặc chữ thì giữ giá trị cũ. */
@@ -30,7 +31,7 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
   );
 }
 
-export function NodeAdvanced({ node, onPatch }: { node: GraphNode; onPatch: (patch: Partial<GraphNode>) => void }) {
+export function NodeAdvanced({ node, roles, onPatch }: { node: GraphNode; roles: Role[]; onPatch: (patch: Partial<GraphNode>) => void }) {
   const t = useT();
   const works = node.kind === "agent" || node.kind === "dialog";
   const setField = (i: number, patch: Partial<GraphField>) =>
@@ -45,8 +46,20 @@ export function NodeAdvanced({ node, onPatch }: { node: GraphNode; onPatch: (pat
   if (!works) return null;
   return (
     <details>
-      <summary className="hagi-flow__muted">{t("Nâng cao (skills, fields, giới hạn)", "Advanced (skills, fields, limits)")}</summary>
+      <summary className="hagi-flow__muted">{t("Nâng cao (vai, skills, fields, giới hạn)", "Advanced (role, skills, fields, limits)")}</summary>
       <div className="hagi-flowedit__card">
+        <label className="hagi-flowedit__field">
+          <span className="hagi-flow__muted">{t("Vai", "Role")}</span>
+          <select className="hagi-flow__input" value={node.roleId} onChange={(e) => onPatch({ roleId: e.target.value })}>
+            <option value="">{t("Không dùng vai", "No role")}</option>
+            {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            {node.roleId && !roles.some((r) => r.id === node.roleId) ? <option value={node.roleId}>{node.roleId} ({t("không còn", "missing")})</option> : null}
+          </select>
+        </label>
+        <label className="hagi-flowedit__field">
+          <span className="hagi-flow__muted">{t("Instructions riêng của node (thêm sau instructions của vai)", "Node instructions (added after the role's)")}</span>
+          <textarea className="hagi-flow__input" rows={3} value={node.instructions} onChange={(e) => onPatch({ instructions: e.target.value.slice(0, 8000) })} />
+        </label>
         <label className="hagi-flowedit__field">
           <span className="hagi-flow__muted">{t("Skills (cách nhau bằng dấu phẩy, tối đa 8)", "Skills (comma separated, max 8)")}</span>
           <input

@@ -16,6 +16,7 @@ import {
   type Graph,
   type GraphEdge,
   type GraphNode,
+  type Role,
 } from "./lib/graph";
 import { EdgeConfig, NodeAdvanced } from "./node-config";
 import { useSettings } from "@get-bb/plugin-sdk/app";
@@ -31,12 +32,14 @@ export type ProjectOption = { id: string; name: string };
 export function FlowEditor({
   graph,
   projects,
+  roles,
   resolve,
   onSave,
   onClose,
 }: {
   graph: Graph;
   projects: ProjectOption[];
+  roles: Role[];
   /** Tìm flow khác trong thư viện, để kiểm node subgraph. */
   resolve: (id: string) => Graph | null;
   /** Ném lỗi (Error.message) nếu server từ chối. */
@@ -53,7 +56,7 @@ export function FlowEditor({
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(graph), [draft, graph]);
-  const problems = useMemo(() => validateGraph(draft, resolve, undefined, undefined, lang), [draft, resolve, lang]);
+  const problems = useMemo(() => validateGraph(draft, resolve, undefined, undefined, lang, (id) => roles.some((r) => r.id === id)), [draft, resolve, lang, roles]);
   // Ô nhập đã kẹp số, nhưng tên field sai mẫu thì schema vẫn từ chối: báo sớm thay vì để server báo lúc lưu.
   const schemaIssue = useMemo(() => {
     const r = graphSchema.safeParse(draft);
@@ -220,7 +223,7 @@ export function FlowEditor({
                 <span className="hagi-flow__muted">Prompt</span>
                 <textarea className="hagi-flow__input" rows={5} value={selected.prompt} onChange={(e) => patchNode(selected.id, { prompt: e.target.value })} />
               </label>
-              <NodeAdvanced node={selected} onPatch={(patch) => patchNode(selected.id, patch)} />
+              <NodeAdvanced node={selected} roles={roles} onPatch={(patch) => patchNode(selected.id, patch)} />
             </>
           ) : null}
           <div className="hagi-flow__muted">{t("Đường đi ra", "Edges out")}</div>

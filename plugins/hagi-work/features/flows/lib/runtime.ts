@@ -52,6 +52,8 @@ import {
 
 /** How the runtime reaches BB. Narrow on purpose, so it can be faked in tests. */
 export type RuntimeHost = {
+  /** hagi-work: instructions of a role, "" when none. Looked up as the node runs. */
+  roleText?(roleId: string): string;
   /** Spawn a worker thread and return its id. */
   spawn(args: {
     prompt: string;
@@ -333,7 +335,7 @@ export function compileGraph(
         try {
           if (!session) {
             const threadId = await host.spawn({
-              prompt: composeDialogPrompt(node, runState, knownNodes, lockedSkills),
+              prompt: composeDialogPrompt(node, runState, knownNodes, lockedSkills, host.roleText?.(node.roleId)),
               title: node.label.slice(0, 80),
               nodeId: node.id,
               skills: node.skills,
@@ -502,7 +504,7 @@ export function compileGraph(
               visit: visits,
               attempt: tries,
               address: node.member.trim(),
-              body: composeNodePrompt(node, runState, knownNodes, lockedSkills),
+              body: composeNodePrompt(node, runState, knownNodes, lockedSkills, host.roleText?.(node.roleId)),
             });
             threadId = sent.threadId;
             if (threadId) await host.onNodeThread(nodeRunId, threadId);
@@ -571,7 +573,7 @@ export function compileGraph(
           childThreadId = host.adoptedThread?.(nodeRunId) ?? null;
           if (childThreadId === null) {
             childThreadId = await host.spawn({
-              prompt: composeNodePrompt(node, runState, knownNodes, lockedSkills),
+              prompt: composeNodePrompt(node, runState, knownNodes, lockedSkills, host.roleText?.(node.roleId)),
               title: node.label.slice(0, 80),
               nodeId: node.id,
               skills: node.skills,

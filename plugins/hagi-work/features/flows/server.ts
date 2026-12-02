@@ -17,6 +17,7 @@ import {
   emptyRunState,
   fieldSchema,
   graphSchema,
+  roleSchema,
   memberNodes,
   nodeExecution,
   spawnExecution,
@@ -167,6 +168,19 @@ export const rpcContract = defineRpcContract({
     output: z.object({ graph: graphSchema, problems: z.array(problemSchema) }),
   },
   deleteGraph: {
+    input: z.object({ id: z.string() }),
+    output: z.object({ ok: z.boolean() }),
+  },
+  // hagi-work: vai dùng lại (instructions chung cho nhiều node).
+  listRoles: {
+    input: z.null(),
+    output: z.object({ roles: z.array(roleSchema) }),
+  },
+  saveRole: {
+    input: z.object({ role: roleSchema }),
+    output: z.object({ role: roleSchema }),
+  },
+  deleteRole: {
     input: z.object({ id: z.string() }),
     output: z.object({ ok: z.boolean() }),
   },
@@ -366,6 +380,7 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
   const db = bb.storage.database();
   bb.storage.migrate(db, MIGRATIONS);
   const store = createStore(db);
+  const roleExists = (roleId: string) => store.getRole(roleId) !== null;
   const checkpointer = new SqliteCheckpointer(db);
 
   // Templates are shipped code, not stored rows: seeding them would freeze a
@@ -810,6 +825,7 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
     projectId: string | null,
   ): RuntimeHost {
     return {
+      roleText: (roleId) => (roleId ? store.getRole(roleId)?.instructions ?? "" : ""),
       async spawn({ prompt, title, execution }) {
         if (halted(runId)) throw new GuardStop("The run was stopped.");
         if (!parentThreadId) {
@@ -1494,7 +1510,7 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
     }
     const projectId = args.projectId ?? (await projectOfThread(args.threadId));
     const isLockedSkill = lockedSkillPredicate(await skillCatalog(projectId));
-    const errors = validateGraph(graph, resolveGraph, isLockedSkill).filter(
+    const errors = validateGraph(graph, resolveGraph, isLockedSkill, [], "en", roleExists).filter(
       (problem) => problem.level === "error",
     );
     if (errors.length > 0) {
@@ -1732,7 +1748,7 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
       const graph = resolveGraph(id);
       if (!graph) return { graph: null, problems: [] };
       const isLockedSkill = lockedSkillPredicate(await skillCatalog(null));
-      return { graph, problems: validateGraph(graph, resolveGraph, isLockedSkill, [], lang()) };
+      return { graph, problems: validateGraph(graph, resolveGraph, isLockedSkill, [], lang(), roleExists) };
     },
     saveGraph: async ({ graph, threadId }) => {
       const projectId = await projectOfThread(threadId);
@@ -1740,11 +1756,23 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
       const saved = store.saveGraph(graph, Date.now());
       publish();
       const isLockedSkill = lockedSkillPredicate(await skillCatalog(projectId));
-      return { graph: saved, problems: validateGraph(saved, resolveGraph, isLockedSkill, [], lang()) };
+      return { graph: saved, problems: validateGraph(saved, resolveGraph, isLockedSkill, [], lang(), roleExists) };
     },
     deleteGraph: ({ id }) => {
       store.deleteGraph(id);
       publish();
+      return { ok: true };
+    },
+    listRoles: () => ({ roles: store.listRoles() }),
+    saveRole: ({ role }) => ({ role: store.saveRole(role, Date.now()) }),
+    deleteRole: ({ id }) => {
+      // Xoá vai đang có node dùng thì báo lỗi, không xoá ngầm.
+      const users = store
+        .listGraphs()
+        .filter((g) => g.nodes.some((n) => n.roleId === id))
+        .map((g) => g.id);
+      if (users.length > 0) throw new Error(`Role "${id}" is used by: ${users.join(", ")}.`);
+      store.deleteRole(id);
       return { ok: true };
     },
     listProjects: async () => ({
@@ -1951,7 +1979,7 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
           const graph = rest[0] ? resolveGraph(rest[0]) : null;
           if (!graph) return fail(t("Không tìm thấy flow.", "Graph not found."));
           const isLockedSkill = lockedSkillPredicate(await skillCatalog(ctx.projectId ?? null));
-          return ok(describeGraph(graph, validateGraph(graph, resolveGraph, isLockedSkill, [], lang()), lang()));
+          return ok(describeGraph(graph, validateGraph(graph, resolveGraph, isLockedSkill, [], lang(), roleExists), lang()));
         }
         case "run": {
           const [graphId, ...task] = rest;
@@ -2140,7 +2168,7 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
         return `No graph "${graphId}". Available:\n${describeLibrary(libraryGraphs())}`;
       }
       const isLockedSkill = lockedSkillPredicate(await skillCatalog(ctx.projectId ?? null));
-      return describeGraph(graph, validateGraph(graph, resolveGraph, isLockedSkill));
+      return describeGraph(graph, validateGraph(graph, resolveGraph, isLockedSkill, [], "en", roleExists));
     },
   });
 
@@ -2251,7 +2279,7 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
       const saved = store.saveGraph(graph, Date.now());
       publish();
       const isLockedSkill = lockedSkillPredicate(await skillCatalog(ctx.projectId ?? null));
-      const problems = validateGraph(saved, resolveGraph, isLockedSkill);
+      const problems = validateGraph(saved, resolveGraph, isLockedSkill, [], "en", roleExists);
       const errors = problems.filter((problem) => problem.level === "error");
       return [
         `${existing ? "Replaced" : "Saved"} ${saved.id} (${saved.nodes.length} nodes, ${saved.edges.length} edges).`,
@@ -2291,7 +2319,7 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
       return {
         context: [
           `The user refers to the flow "${graph.id}".`,
-          describeGraph(graph, validateGraph(graph, resolveGraph, isLockedSkill)),
+          describeGraph(graph, validateGraph(graph, resolveGraph, isLockedSkill, [], "en", roleExists)),
           "Use hagi_flow_run to run it, hagi_flow_get and hagi_flow_save to change it.",
         ].join("\n\n"),
       };

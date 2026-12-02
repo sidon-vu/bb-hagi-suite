@@ -2,19 +2,20 @@
 // Ý tưởng từ graph-studio graph-studio-panel.tsx + graph-picker.tsx (MIT, sajov 532ed9f); viết gọn lại. Trình sửa: flow-editor.tsx (bước 3a).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useBbContext, useBbNavigate, useRealtime, useRpc, type PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
-import type { Graph } from "./lib/graph";
+import type { Graph, Role } from "./lib/graph";
 import type { RunDto, rpcContract } from "./server";
 import { GraphCanvas } from "./graph-canvas";
 import { FlowEditor, type ProjectOption } from "./flow-editor";
+import { RolesManager } from "./roles-manager";
 import { REALTIME, RunView, isLive, runStatusText, useFlowsOn } from "./run-card";
 import { useT } from "../use-t";
 
 export const FLOW_PANEL_PATH = "flow";
 
-/** subPath: "" | "graphs/<id>" | "graphs/<id>/edit" | "runs/<id>" (đã mã hoá %). */
-function parseSubPath(subPath: string): { kind: "graph" | "run" | null; id: string; edit: boolean } {
+/** subPath: "" | "graphs/<id>" | "graphs/<id>/edit" | "runs/<id>" | "roles/<id|new>" (đã mã hoá %). */
+function parseSubPath(subPath: string): { kind: "graph" | "run" | "role" | null; id: string; edit: boolean } {
   const [kind, id, mode] = subPath.split("/");
-  if ((kind === "graphs" || kind === "runs") && id) return { kind: kind === "graphs" ? "graph" : "run", id: decodeURIComponent(id), edit: kind === "graphs" && mode === "edit" };
+  if ((kind === "graphs" || kind === "runs" || kind === "roles") && id) return { kind: kind === "graphs" ? "graph" : kind === "runs" ? "run" : "role", id: decodeURIComponent(id), edit: kind === "graphs" && mode === "edit" };
   return { kind: null, id: "", edit: false };
 }
 
@@ -28,6 +29,7 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
   const [templateIds, setTemplateIds] = useState<Set<string>>(new Set());
   const [runs, setRuns] = useState<RunDto[]>([]);
   const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const current = parseSubPath(subPath);
@@ -40,12 +42,13 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
     );
     rpc.call("listRuns", { threadId: null }).then((r) => setRuns(r.runs.slice(0, 20)), () => {});
     rpc.call("listProjects", null).then((r) => setProjects(r.projects), () => {});
+    rpc.call("listRoles", null).then((r) => setRoles(r.roles), () => {});
   }, [rpc, on]);
   useEffect(refetch, [refetch]);
   useRealtime(REALTIME, refetch);
   useEffect(() => setConfirmDelete(false), [subPath]);
 
-  const open = (kind: "graphs" | "runs", id: string, edit = false) =>
+  const open = (kind: "graphs" | "runs" | "roles", id: string, edit = false) =>
     navigate.toPluginPanel(FLOW_PANEL_PATH, { subPath: `${kind}/${id}${edit ? "/edit" : ""}` });
 
   // Có dự án đang chọn thì chỉ hiện flow của dự án đó + flow dùng chung.
@@ -53,6 +56,7 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
     () => (graphs ?? []).filter((g) => !projectId || g.projectId === null || g.projectId === projectId),
     [graphs, projectId],
   );
+  const visibleRoles = roles.filter((x) => !projectId || x.projectId === null || x.projectId === projectId);
   const own = visible.filter((g) => !templateIds.has(g.id));
   const templates = visible.filter((g) => templateIds.has(g.id));
   const graph = current.kind === "graph" ? (graphs ?? []).find((g) => g.id === current.id) ?? null : null;
@@ -103,6 +107,14 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
         {own.map(row)}
         <h3>{t("Mẫu", "Templates")} ({templates.length})</h3>
         {templates.map(row)}
+        <h3>{t("Vai", "Roles")} ({visibleRoles.length})</h3>
+        {visibleRoles.map((x) => (
+          <button key={x.id} type="button" className="hagi-flowpage__row" aria-current={current.kind === "role" && current.id === x.id} onClick={() => open("roles", x.id)}>
+            <span className="hagi-flow__truncate">{x.name}</span>
+            <span className="hagi-flow__muted">{x.projectId ? t("dự án", "project") : t("chung", "shared")}</span>
+          </button>
+        ))}
+        <button type="button" className="hagi-flow__btn" onClick={() => open("roles", "new")}>{t("＋ Vai mới", "＋ New role")}</button>
         <h3>{t("Run gần đây", "Recent runs")}</h3>
         {runs.length === 0 ? <p className="hagi-flow__muted">{t("Chưa có run nào.", "No runs yet.")}</p> : null}
         {runs.map((r) => (
@@ -120,6 +132,7 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
             key={graph.id}
             graph={graph}
             projects={projects}
+            roles={roles}
             resolve={(id) => (graphs ?? []).find((g) => g.id === id) ?? null}
             onSave={async (next) => {
               await rpc.call("saveGraph", { graph: next, threadId: null });
@@ -153,6 +166,14 @@ export function FlowPanel({ subPath }: PluginNavPanelProps) {
               {graph.example ? <> — {t("ví dụ", "e.g.")} “{graph.example}”</> : null}
             </p>
           </>
+        ) : current.kind === "role" ? (
+          <RolesManager
+            roles={roles}
+            projects={projects}
+            selectedId={current.id === "new" ? "new" : current.id}
+            onSelect={(id) => open("roles", id || "")}
+            onChanged={refetch}
+          />
         ) : run ? (
           <div className="hagi-flowpage__run">
             <div className="hagi-flow__head">

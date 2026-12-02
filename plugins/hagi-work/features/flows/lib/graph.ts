@@ -185,6 +185,14 @@ export const nodeSchema = z.object({
    * disclosure), so this stays cheap in context.
    */
   skills: z.array(z.string().trim().min(1).max(120)).max(8).default([]),
+  /**
+   * hagi-work: a reusable role (table `roles`). Its instructions are put in
+   * front of the node's own. Empty = no role. Looked up when the node runs, so
+   * editing the role changes every node that uses it.
+   */
+  roleId: z.string().trim().max(48).default(""),
+  /** hagi-work: extra instructions for this node only, after the role's. */
+  instructions: z.string().max(8000).default(""),
   /** Declared result fields. Empty = the node's result is plain text. */
   fields: z.array(fieldSchema).max(12).default([]),
   /** Exclusive choice (`first`) or inclusive or (`every`). See ROUTING_MODES. */
@@ -536,9 +544,19 @@ export function validateGraph(
   seen: string[] = [],
   // Người dùng đọc (trình sửa, `bb hagi-flow describe`) truyền tiếng đã chọn; tool cho agent để mặc định "en".
   lang: Lang = "en",
+  // hagi-work: true when the role exists. Default says yes, so callers that cannot look roles up do not report false errors.
+  roleExists: (roleId: string) => boolean = () => true,
 ): GraphProblem[] {
   const t = (vi: string, en: string) => pick(lang, { vi, en });
   const problems: GraphProblem[] = [];
+  for (const node of graph.nodes) {
+    if (node.roleId && !roleExists(node.roleId)) {
+      problems.push({ level: "error", message: t(
+          `Node "${node.id}" dùng vai "${node.roleId}" không còn tồn tại.`,
+          `Node "${node.id}" uses role "${node.roleId}", which no longer exists.`,
+        ) });
+    }
+  }
   const ids = new Set<string>();
   for (const node of graph.nodes) {
     if (ids.has(node.id)) {
@@ -1055,7 +1073,7 @@ export function validateGraph(
     const childProblems = validateGraph(child, resolve, isLockedSkill, [
       ...seen,
       graph.id,
-    ], lang).filter(
+    ], lang, roleExists).filter(
       (problem) => problem.level === "error",
     );
     if (childProblems.length > 0) {
@@ -2070,11 +2088,14 @@ export function composeNodePrompt(
   state: RunState,
   known?: ReadonlySet<string>,
   lockedSkills?: ReadonlySet<string>,
+  roleText = "",
 ): string {
   const locked = lockedSkillOf(node, lockedSkills);
   const parts: string[] = [];
   const hint = skillHint(node.skills.filter((skill) => skill !== locked));
   if (hint) parts.push(hint);
+  if (roleText.trim()) parts.push(roleText.trim());
+  if (node.instructions.trim()) parts.push(node.instructions.trim());
   const body = renderPrompt(node.prompt, state, known);
   if (body) parts.push(body);
   const contract = fieldContract(node.fields);
@@ -2130,11 +2151,14 @@ export function composeDialogPrompt(
   state: RunState,
   known?: ReadonlySet<string>,
   lockedSkills?: ReadonlySet<string>,
+  roleText = "",
 ): string {
   const locked = lockedSkillOf(node, lockedSkills);
   const parts: string[] = [];
   const hint = skillHint(node.skills.filter((skill) => skill !== locked));
   if (hint) parts.push(hint);
+  if (roleText.trim()) parts.push(roleText.trim());
+  if (node.instructions.trim()) parts.push(node.instructions.trim());
   const body = renderPrompt(node.prompt, state, known);
   if (body) parts.push(body);
   parts.push(DIALOG_CONTRACT);
@@ -2334,3 +2358,12 @@ export function renderPrompt(
     return known?.has(name) ? "" : whole;
   });
 }
+
+/** hagi-work: a reusable role. `projectId` null = shared by every project. */
+export const roleSchema = z.object({
+  id: z.string().trim().regex(/^[a-z][a-z0-9_-]{0,47}$/, "id: lowercase, starts with a letter"),
+  name: z.string().trim().min(1).max(80),
+  instructions: z.string().max(8000).default(""),
+  projectId: z.string().nullable().default(null),
+});
+export type Role = z.infer<typeof roleSchema>;
