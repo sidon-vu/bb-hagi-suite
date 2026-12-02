@@ -9,6 +9,7 @@ import { rpcContract } from "./rpc";
 import { getIssueState, listOpenIssues, setIssueState } from "./lib/github";
 import { issueDescription, pendingAction, planSync, statusAfterGithubClosed } from "./lib/reconcile";
 import { createStore, MIGRATIONS } from "./lib/store";
+import { MIGRATIONS as FLOW_MIGRATIONS } from "../flows/lib/store";
 
 export type TasksConfig = { tasks: boolean; githubRepo: string; githubToken?: string; taskProject: string };
 
@@ -72,8 +73,9 @@ const taskResult = z.discriminatedUnion("ok", [
 ]);
 
 export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => Promise<TasksConfig>) {
+  // Một DB dùng chung cho cả plugin, migration đánh số theo vị trí: Việc nối sau Flow, không dùng lại số của Flow.
   const db = bb.storage.database();
-  bb.storage.migrate(db, MIGRATIONS);
+  bb.storage.migrate(db, [...FLOW_MIGRATIONS, ...MIGRATIONS]);
   const store = createStore(db);
   const publish = () => bb.realtime.publish(REALTIME, { at: new Date().toISOString() });
   const call = <T>(method: string, input: unknown, out: z.ZodType<T>): Promise<T> =>
