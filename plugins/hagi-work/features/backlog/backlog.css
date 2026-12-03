@@ -1,0 +1,53 @@
+/* Bảng Backlog: 5 cột, cuộn ngang khi hẹp. Dùng lại class hagi-flow__btn / hagi-flow__muted / hagi-flow__error của Flow. */
+.hagi-backlog { display: flex; flex-direction: column; gap: 10px; padding: 12px; min-width: 0; }
+.hagi-backlog__head, .hagi-backlog__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Popup Thêm/Sửa. Dialog nằm ở lớp trên cùng nhưng vẫn kế thừa biến CSS từ .hagi-backlog. */
+.hagi-backlog__dialog { position: fixed; inset: 0; margin: auto; max-height: calc(100vh - 24px); overflow: auto; width: min(520px, calc(100vw - 24px)); padding: 16px; border: 1px solid var(--border, #8884); border-radius: 12px; background: var(--card, var(--background)); color: var(--foreground); }
+.hagi-backlog__dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+.hagi-backlog__form { display: flex; flex-direction: column; gap: 10px; }
+.hagi-backlog__dhead { display: flex; align-items: center; }
+.hagi-backlog__dhead h3 { margin: 0; flex: 1; font-size: 15px; }
+.hagi-backlog__dhead .hagi-backlog__fold { margin-left: 0; font-size: 18px; line-height: 1; }
+.hagi-backlog__field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; font-size: 12px; font-weight: 600; }
+.hagi-backlog__field small { font-weight: 400; color: var(--muted-foreground); }
+.hagi-backlog__field input, .hagi-backlog__field select, .hagi-backlog__field textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--border, #8884); border-radius: 7px; background: color-mix(in srgb, var(--foreground) 5%, transparent); color: inherit; font-weight: 400; }
+.hagi-backlog__dfoot { display: flex; justify-content: flex-end; gap: 8px; }
+.hagi-backlog input, .hagi-backlog select, .hagi-backlog textarea { font: inherit; }
+.hagi-backlog__repo { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; }
+.hagi-backlog__form textarea { resize: vertical; }
+.hagi-backlog__board { display: flex; gap: 10px; overflow-x: auto; align-items: flex-start; padding-bottom: 6px; }
+/* Ba bậc nền như ảnh tham chiếu: trang < cột < thẻ, tách bằng độ sáng chứ không bằng viền. */
+.hagi-backlog { --hb-lane: color-mix(in srgb, var(--foreground) 4%, var(--background)); --hb-card: color-mix(in srgb, var(--foreground) 8%, var(--background)); }
+.hagi-backlog__col { flex: 1 0 190px; min-width: 190px; display: flex; flex-direction: column; gap: 8px; background: var(--hb-lane); border-radius: 12px; padding: 10px; }
+.hagi-backlog__col--folded { flex: 0 0 auto; min-width: 0; }
+.hagi-backlog__lane-head { margin: 0; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.hagi-backlog__lane-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hagi-backlog__fold { margin-left: auto; display: inline-flex; padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.hagi-backlog__fold:hover { background: var(--hb-card); color: var(--foreground); }
+/* Màu theo trạng thái; token --hagi-tone-* do BB/kit cấp, có màu dự phòng nếu thiếu. */
+.hagi-backlog__lane-icon { display: inline-flex; flex-shrink: 0; color: var(--hagi-hue-gray, #71717a); }
+.hagi-backlog__lane-icon--running { color: var(--hagi-tone-info, #3b82f6); }
+.hagi-backlog__lane-icon--waiting { color: var(--hagi-tone-warning, #d97706); }
+.hagi-backlog__lane-icon--review, .hagi-backlog__lane-icon--done { color: var(--hagi-tone-success, #059669); }
+.hagi-backlog__empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 8px; text-align: center; font-size: 13px; }
+.hagi-backlog__empty .hagi-backlog__lane-icon { opacity: 0.8; }
+.hagi-backlog__card { display: flex; flex-direction: column; gap: 6px; background: var(--hb-card); border: 1px solid transparent; border-radius: 8px; padding: 10px; font-size: 13px; }
+.hagi-backlog__card:hover { border-color: var(--border, #8884); }
+.hagi-backlog__crumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hagi-backlog__title { display: flex; gap: 6px; align-items: flex-start; line-height: 1.35; overflow-wrap: anywhere; }
+.hagi-backlog__title .hagi-backlog__lane-icon { margin-top: 2px; }
+.hagi-backlog__title strong { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.hagi-backlog__chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.hagi-backlog__chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 8px; border-radius: 999px; font-size: 11px; line-height: 18px; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, transparent); text-decoration: none; }
+.hagi-backlog__chip--claude { color: var(--hagi-hue-orange, #ea580c); background: color-mix(in srgb, var(--hagi-hue-orange, #ea580c) var(--hagi-tint-soft, 20%), transparent); }
+.hagi-backlog__chip--issue { color: var(--hagi-tone-info, #3b82f6); background: color-mix(in srgb, var(--hagi-tone-info, #3b82f6) var(--hagi-tint-soft, 20%), transparent); }
+.hagi-backlog__chip--high { color: var(--hagi-tone-danger, #f43f5e); background: color-mix(in srgb, var(--hagi-tone-danger, #f43f5e) var(--hagi-tint-soft, 20%), transparent); }
+.hagi-backlog__chip--medium { color: var(--hagi-tone-warning, #d97706); background: color-mix(in srgb, var(--hagi-tone-warning, #d97706) var(--hagi-tint-soft, 20%), transparent); }
+.hagi-backlog__detail { font-size: 12px; overflow-wrap: anywhere; }
+.hagi-backlog__actions { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Thanh nút: vẫn nằm trong DOM (tab tới được, :focus-within mở ra) nhưng chỉ hiện khi rê chuột, chọn thẻ hoặc đang xoá/chọn flow. */
+.hagi-backlog__tray { max-height: 0; opacity: 0; overflow: hidden; }
+.hagi-backlog__card:hover .hagi-backlog__tray, .hagi-backlog__card:focus-within .hagi-backlog__tray, .hagi-backlog__card.is-open .hagi-backlog__tray { max-height: 200px; opacity: 1; overflow: visible; }
+.hagi-backlog__card { cursor: default; outline-offset: 1px; }
+.hagi-backlog__card.is-open { border-color: var(--border, #8884); }
+.hagi-backlog__actions .hagi-flow__btn { font-size: 12px; }

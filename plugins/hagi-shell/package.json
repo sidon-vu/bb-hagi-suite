@@ -4,7 +4,7 @@
   "type": "module",
   "engines": {
     "bb": ">=0.50",
-    "bbPluginSdk": ">=0.6.157"
+    "bbPluginSdk": ">=0.6.216"
   },
   "bb": {
     "name": "Hagi — Khung app",
@@ -22,6 +22,12 @@
         "css": "./themes/hagi-amber.css"
       },
       {
+        "id": "hagi-synara",
+        "name": "Hagi Synara",
+        "description": "Nền gần đen trung tính, nhấn trắng, bo góc lớn, theo ảnh mẫu Synara",
+        "css": "./themes/hagi-synara.css"
+      },
+      {
         "id": "hagi-mix-v1",
         "name": "Hagi Mix",
         "description": "Nền và chữ BB gốc, nhấn hổ phách, hàng chọn đỏ-cam, màu trạng thái tươi của kit paseo",
@@ -30,7 +36,7 @@
     ]
   },
   "devDependencies": {
-    "@get-bb/plugin-sdk": "0.6.157",
+    "@get-bb/plugin-sdk": "^0.6.216",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

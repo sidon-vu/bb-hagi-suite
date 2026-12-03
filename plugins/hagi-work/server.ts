@@ -1,5 +1,7 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { registerFlows } from "./features/flows/server";
+import { registerBacklog } from "./features/backlog/server";
+import { githubSettings } from "./features/backlog/settings";
 import { languageSetting, pick, toLang, type Lang } from "./i18n";
 
 export default async function plugin(bb: BbPluginApi) {
@@ -20,7 +22,19 @@ export default async function plugin(bb: BbPluginApi) {
       }),
       default: false,
     },
+    backlog: {
+      type: "boolean",
+      label: pick(l, { vi: "Backlog (agent nhận việc)", en: "Backlog (agents take tasks)" }),
+      description: pick(l, {
+        vi: "Backlog: bảng 5 cột ở thanh trái (thêm/sửa/xoá task, kéo issue GitHub mở). Agent nhận task bằng tool backlog_next, báo kết quả bằng backlog_report; ghi run và model đã chọn. Bật/tắt xong chạy `bb plugin reload hagi-work`.",
+        en: "Backlog: a 5-column board in the sidebar (add/edit/delete tasks, pull open GitHub issues). Agents take tasks with the backlog_next tool and report with backlog_report; runs and chosen models are recorded. Run `bb plugin reload hagi-work` after switching.",
+      }),
+      default: false,
+    },
+    ...githubSettings(l),
   });
   // Đăng ký lúc nạp: tắt thì không có tool/lệnh/dịch vụ nào chạy. shortcut: đổi công tắc cần reload, đủ cho 1 người dùng.
-  if ((await settings.get()).flows === true) registerFlows(bb, () => lang);
+  const flows = (await settings.get()).flows === true ? registerFlows(bb, () => lang) : null;
+  // Backlog chạy task qua Flow khi cả hai công tắc bật.
+  if ((await settings.get()).backlog === true) registerBacklog(bb, () => lang, () => settings.get(), flows);
 }
