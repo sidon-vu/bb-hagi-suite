@@ -26,6 +26,10 @@
     {
       "name": "hagi-bots",
       "source": "./plugins/hagi-bots"
+    },
+    {
+      "name": "hagi-ledger",
+      "source": "./plugins/hagi-ledger"
     }
   ]
 }

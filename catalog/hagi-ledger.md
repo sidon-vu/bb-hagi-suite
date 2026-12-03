@@ -2,6 +2,14 @@
 
 Như hg-ledger của paseo-hagi: nhiều tài khoản cho một provider, cô lập credential, đổi tài khoản giữ context, theo dõi token/hạn mức, gateway model.
 
+## Quyết định đã chốt
+
+- 2026-12-03: Pi SDK (`@earendil-works/pi-coding-agent`) đặt ở `hagi-ledger`. Lý do: cùng chỗ với tài khoản và theo dõi token/hạn mức, sau này làm tính năng theo dõi dễ hơn. Plugin này phải luôn bật. Chưa kiểm: BB có ép plugin luôn bật không.
+- 2026-12-03: đã tạo sườn `plugins/hagi-ledger/` (package.json, server.ts, app.tsx, tsconfig.json, README.md, i18n.ts đồng bộ từ kit) và thêm vào `.bb/plugins.json`. Icon `KeyRound`. SDK 0.6.216. `bb plugin build` thành công, `npm audit` 0 lỗ hổng. Chưa cài vào BB, chưa thêm tính năng, chưa thêm `@earendil-works/pi-coding-agent`.
+- Pi không dùng `~/.pi/agent` của máy. Provider và model cấu hình trong cài đặt plugin. Key không ghi vào file.
+- Tính năng tối ưu prompt không cần MCP (chỉ đọc text rồi trả text, tắt hết công cụ). Nạp MCP vào SDK chưa kiểm.
+- Chưa chốt: bản Pi đóng gói. hgpi ghim 0.87.0, Pi trên máy là 1.7.0.
+
 ## Plugin này đang có gì (bạn cập nhật khi làm)
 
 Mỗi tính năng là một module riêng và một công tắc (mặc định tắt).

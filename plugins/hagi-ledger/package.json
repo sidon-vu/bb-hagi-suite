@@ -1,0 +1,25 @@
+{
+  "name": "bb-plugin-hagi-ledger",
+  "version": "0.0.1",
+  "type": "module",
+  "engines": {
+    "bb": ">=0.50",
+    "bbPluginSdk": ">=0.6.216"
+  },
+  "bb": {
+    "name": "Hagi — Tài khoản và model",
+    "description": "Tài khoản, model và theo dõi token/hạn mức. Pi SDK sẽ chạy ở đây (chưa thêm).",
+    "branding": {
+      "icon": "KeyRound"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.216",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.0"
+  }
+}
