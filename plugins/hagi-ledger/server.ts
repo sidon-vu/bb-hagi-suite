@@ -2,71 +2,19 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { languageSetting, pick, toLang } from "./i18n";
 import { rpcContract } from "./features/prompt-optimizer/contract";
 import { listMagpieModels, optimizePrompt, PromptError } from "./features/prompt-optimizer/pi";
-import { PROMPT_STYLES, type PromptStyle } from "./features/prompt-optimizer/schema";
+import type { OptimizerSettings } from "./features/prompt-optimizer/schema";
+import { createStore } from "./features/prompt-optimizer/store";
 
 export default async function plugin(bb: BbPluginApi) {
   bb.log.info("loaded");
-  // Mỗi tính năng = một công tắc boolean, mặc định tắt. Thêm vào đây rồi ghi vào catalog/hagi-ledger.md.
-  // Ngôn ngữ khai báo trước mọi công tắc.
+  // Ngôn ngữ là cài đặt duy nhất BB vẽ. Mọi cài đặt khác của Ledger do form riêng (app.tsx) vẽ và lưu.
   const language = bb.settings.define(languageSetting);
   const lang = toLang((await language.get()).language);
 
-  // Tính năng: tối ưu prompt bằng Pi SDK (nút đũa phép ở hagi-chat gọi RPC này).
-  const optimizer = bb.settings.define({
-    promptOptimizer: {
-      type: "boolean",
-      label: pick(lang, { vi: "Tối ưu prompt bằng Pi", en: "Optimize prompts with Pi" }),
-      description: pick(lang, {
-        vi: "Bật nút đũa phép trong khung chat. Tắt thì không hiện và không gọi gì.",
-        en: "Shows the magic-wand button in the chat composer. Off: nothing is shown or called.",
-      }),
-      default: false,
-    },
-    magpieUrl: {
-      type: "string",
-      label: pick(lang, { vi: "Địa chỉ Magpie", en: "Magpie address" }),
-      description: pick(lang, {
-        vi: "Ví dụ http://<ip-tailnet>:3425. Không kèm /v1.",
-        en: "For example http://<tailnet-ip>:3425. Without /v1.",
-      }),
-      default: "",
-    },
-    magpieKey: {
-      type: "string",
-      secret: true,
-      label: pick(lang, { vi: "Khoá Magpie", en: "Magpie key" }),
-      description: pick(lang, {
-        vi: "Lưu kín trên máy chủ BB, không hiện lại.",
-        en: "Stored securely on the BB server, never shown again.",
-      }),
-    },
-    optimizerModel: {
-      type: "string",
-      label: pick(lang, { vi: "Model tối ưu prompt", en: "Prompt optimizer model" }),
-      description: pick(lang, {
-        vi: "Id model có trong Magpie, ví dụ tên model trong /v1/models. Kiểm tra khi chạy.",
-        en: "A model id from Magpie's /v1/models. Checked when it runs.",
-      }),
-      default: "",
-    },
-    optimizerStyle: {
-      type: "select",
-      label: pick(lang, { vi: "Kiểu tối ưu prompt", en: "Prompt rewrite style" }),
-      description: pick(lang, {
-        vi: "Kiểu viết lại mặc định. Nút đũa phép ở hagi-chat có ô chọn riêng và nhớ lựa chọn cuối.",
-        en: "Default rewrite style. The wand in hagi-chat has its own picker and remembers the last choice.",
-      }),
-      options: [...PROMPT_STYLES],
-      experimental_optionLabels: {
-        ambitious: pick(lang, { vi: "Chuyên gia", en: "Expert" }),
-        delusional: pick(lang, { vi: "Tham vọng", en: "Ambitious" }),
-      },
-      default: "ambitious",
-    },
-  });
-
-  // Giá trị lưu có thể lạ (sửa tay, hoặc kiểu cũ đã bỏ): rơi về kiểu mặc định.
-  const styleOf = (s: string | undefined): PromptStyle => (PROMPT_STYLES as readonly string[]).includes(s ?? "") ? (s as PromptStyle) : "ambitious";
+  // Tính năng: tối ưu prompt bằng Pi SDK (nút đũa phép ở hagi-chat gọi RPC này). Mặc định tắt.
+  // Cài đặt lưu ở store.ts, không qua bb.settings.define, nên BB không vẽ thêm ô nào cho nó.
+  const store = createStore(bb);
+  const withKey = async (v: OptimizerSettings) => ({ ...v, hasKey: (await store.readKey()) !== "" });
 
   const messages = {
     off: pick(lang, { vi: "Tính năng tối ưu prompt đang tắt.", en: "Prompt optimizer is off." }),
@@ -89,27 +37,29 @@ export default async function plugin(bb: BbPluginApi) {
     bb.log.warn(`magpie: ${error instanceof Error ? error.message : String(error)}`);
     throw new Error(messages["list-failed"]);
   };
-  const cfgOf = (v: { magpieUrl?: string; magpieKey?: string; optimizerModel?: string }) => ({
-    url: v.magpieUrl ?? "",
-    key: v.magpieKey ?? "",
-    model: v.optimizerModel ?? "",
-  });
+  const cfgOf = (v: OptimizerSettings, key: string) => ({ url: v.url, key, model: v.model });
 
   bb.rpc.register(rpcContract, {
     ledger_status: async () => {
-      const v = await optimizer.get();
-      return { enabled: v.promptOptimizer, style: styleOf(v.optimizerStyle) };
+      const v = await store.read();
+      return { enabled: v.enabled, style: v.style };
+    },
+    ledger_get_settings: async () => withKey(await store.read()),
+    // key: chuỗi rỗng xoá khoá, bỏ trống giữ nguyên.
+    ledger_save_settings: async ({ key, ...patch }) => {
+      if (key !== undefined) await store.writeKey(key);
+      return withKey(await store.write(patch));
     },
     ledger_optimize_prompt: async ({ prompt, style }, ctx) => {
-      const v = await optimizer.get();
-      if (!v.promptOptimizer) throw new Error(messages.off);
+      const v = await store.read();
+      if (!v.enabled) throw new Error(messages.off);
       try {
         const text = await optimizePrompt(
           bb.storage.experimental_directory(),
-          cfgOf(v),
+          cfgOf(v, await store.readKey()),
           prompt,
           ctx.experimental_signal,
-          style ?? styleOf(v.optimizerStyle),
+          style ?? v.style,
         );
         return { text };
       } catch (error) {
@@ -118,22 +68,22 @@ export default async function plugin(bb: BbPluginApi) {
       }
     },
     ledger_list_models: async (_input, ctx) => {
-      const v = await optimizer.get();
-      if (!v.promptOptimizer) throw new Error(messages.off);
+      const v = await store.read();
+      if (!v.enabled) throw new Error(messages.off);
       try {
-        return { models: await listMagpieModels(cfgOf(v), ctx.experimental_signal) };
+        return { models: await listMagpieModels(cfgOf(v, await store.readKey()), ctx.experimental_signal) };
       } catch (error) {
         return fail(error);
       }
     },
-    // Ghi model đã chọn vào cài đặt. Chọn từ danh sách Magpie, nên không kiểm tra lại ở đây.
+    // Ghi model đã chọn. Chọn từ danh sách Magpie, nên không kiểm tra lại ở đây.
     ledger_set_optimizer_model: async ({ model }) => {
-      await optimizer.experimental_set({ optimizerModel: model });
+      await store.write({ model });
       return { model };
     },
     // Nút đũa phép gọi khi người dùng đổi kiểu trong ô chọn, để lần sau nhớ.
     ledger_set_optimizer_style: async ({ style }) => {
-      await optimizer.experimental_set({ optimizerStyle: style });
+      await store.write({ style });
       return { style };
     },
   });

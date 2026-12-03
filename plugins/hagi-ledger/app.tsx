@@ -1,7 +1,7 @@
 import { definePluginApp } from "@get-bb/plugin-sdk/app";
-import { OptimizerModelSection } from "./features/prompt-optimizer/model-section";
+import { OptimizerSettingsForm } from "./features/prompt-optimizer/settings-form";
 
 export default definePluginApp((app) => {
-  // Tiêu đề nằm trong component (để đổi theo ngôn ngữ), nên không truyền title ở đây.
-  app.slots.settingsSection({ id: "prompt-optimizer-model", component: OptimizerModelSection });
+  // Form cài đặt của Ledger (trừ ngôn ngữ do BB vẽ). Tiêu đề nằm trong từng khung nên không truyền title.
+  app.slots.settingsSection({ id: "prompt-optimizer-model", component: OptimizerSettingsForm });
 });
