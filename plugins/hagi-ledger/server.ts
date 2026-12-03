@@ -58,17 +58,15 @@ export default async function plugin(bb: BbPluginApi) {
       }),
       options: [...PROMPT_STYLES],
       experimental_optionLabels: {
-        clear: pick(lang, { vi: "Rõ ràng, có cấu trúc", en: "Clear, structured" }),
-        short: pick(lang, { vi: "Ngắn gọn", en: "Short" }),
-        detailed: pick(lang, { vi: "Chi tiết, có tiêu chí kiểm tra", en: "Detailed, with acceptance criteria" }),
-        fix: pick(lang, { vi: "Chỉ sửa chính tả và ngữ pháp", en: "Fix spelling and grammar only" }),
+        ambitious: pick(lang, { vi: "Chuyên gia", en: "Expert" }),
+        delusional: pick(lang, { vi: "Tham vọng", en: "Ambitious" }),
       },
-      default: "clear",
+      default: "ambitious",
     },
   });
 
-  // Giá trị lưu có thể lạ (sửa tay): rơi về kiểu mặc định.
-  const styleOf = (s: string | undefined): PromptStyle => (PROMPT_STYLES as readonly string[]).includes(s ?? "") ? (s as PromptStyle) : "clear";
+  // Giá trị lưu có thể lạ (sửa tay, hoặc kiểu cũ đã bỏ): rơi về kiểu mặc định.
+  const styleOf = (s: string | undefined): PromptStyle => (PROMPT_STYLES as readonly string[]).includes(s ?? "") ? (s as PromptStyle) : "ambitious";
 
   const messages = {
     off: pick(lang, { vi: "Tính năng tối ưu prompt đang tắt.", en: "Prompt optimizer is off." }),

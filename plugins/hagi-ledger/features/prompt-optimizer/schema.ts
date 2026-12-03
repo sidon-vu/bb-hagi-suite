@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-// Kiểu viết lại prompt. Thêm kiểu thì sửa cả pi.ts (STYLE_PROMPTS) và hagi-chat/features/prompt-wand/schema.ts.
-export const PROMPT_STYLES = ["clear", "short", "detailed", "fix"] as const;
+// Kiểu viết lại prompt, đặt khoá theo tên skill gốc trong magpie:
+// ambitious = be-ambitious ("Chuyên gia"), delusional = be-delusional ("Tham vọng").
+// Thêm kiểu thì sửa cả pi.ts (STYLE_PROMPTS) và hagi-chat/features/prompt-wand/schema.ts.
+export const PROMPT_STYLES = ["ambitious", "delusional"] as const;
 export type PromptStyle = (typeof PROMPT_STYLES)[number];
 
 // Hợp đồng RPC của tính năng tối ưu prompt. Không import SDK ở đây để app bundle dùng lại được.

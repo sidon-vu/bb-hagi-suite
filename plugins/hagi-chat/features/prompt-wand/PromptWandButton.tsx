@@ -17,10 +17,9 @@ const t = {
   busy: { vi: "Đang viết lại…", en: "Rewriting…" } as Text,
   styleAria: { vi: "Kiểu viết lại", en: "Rewrite style" } as Text,
   styles: {
-    clear: { vi: "Rõ ràng, có cấu trúc", en: "Clear, structured" } as Text,
-    short: { vi: "Ngắn gọn", en: "Short" } as Text,
-    detailed: { vi: "Chi tiết, có tiêu chí kiểm tra", en: "Detailed, with acceptance criteria" } as Text,
-    fix: { vi: "Chỉ sửa chính tả và ngữ pháp", en: "Fix spelling and grammar only" } as Text,
+    // Tên người dùng đặt: be-ambitious → "Chuyên gia", be-delusional → "Tham vọng".
+    ambitious: { vi: "Chuyên gia", en: "Expert" } as Text,
+    delusional: { vi: "Tham vọng", en: "Ambitious" } as Text,
   } satisfies Record<PromptStyle, Text>,
   mentions: {
     vi: "Chưa dùng được với @-mention. Xoá mention trước.",

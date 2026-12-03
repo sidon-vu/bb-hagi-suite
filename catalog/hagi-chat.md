@@ -13,11 +13,11 @@ Trạng thái: `đang làm` (build pass, chưa thử trên BB).
 | Tính năng | Khóa công tắc | Trạng thái | Lấy ý từ plugin | Ghi chú |
 |---|---|---|---|---|
 | Nút đũa phép | `promptOptimizer` (ở hagi-ledger) | đang làm | — | `app.composer.customize` → `actions`; code ở `features/prompt-wand/` |
-| Ô chọn kiểu viết lại | `optimizerStyle` (ở hagi-ledger) | đang làm | — | 4 kiểu cạnh nút; chọn xong gọi `ledger_set_optimizer_style` để nhớ |
+| Ô chọn kiểu viết lại | `optimizerStyle` (ở hagi-ledger) | đang làm | — | 2 kiểu cạnh nút (Chuyên gia, Tham vọng); chọn xong gọi `ledger_set_optimizer_style` để nhớ |
 
 Quyết định đã chốt:
 - 2026-12-03: nút chỉ thay chữ trong ô, không gửi. Ghi bằng `replace`, giữ file đính kèm.
-- 2026-12-03: ô chọn kiểu đặt cạnh nút đũa, giữ đủ 4 kiểu (rõ ràng có cấu trúc, ngắn gọn, chi tiết có tiêu chí kiểm tra, chỉ sửa chính tả và ngữ pháp). Đổi kiểu thì lưu vào hagi-ledger; lần mở sau dùng kiểu đã lưu.
+- 2026-12-03: ô chọn kiểu đặt cạnh nút đũa, có đúng 2 kiểu: "Chuyên gia" (skill `be-ambitious`) và "Tham vọng" (skill `be-delusional`). Nội dung hai kiểu nằm ở hagi-ledger. Đổi kiểu thì lưu vào hagi-ledger; lần mở sau dùng kiểu đã lưu.
 - 2026-12-03: mỗi lần bấm đũa gửi kèm `style` trong `ledger_optimize_prompt`. Không gửi thì hagi-ledger dùng kiểu đã lưu.
 - 2026-12-03: công tắc nằm ở hagi-ledger, hagi-chat không có công tắc riêng. Nút ẩn khi `ledger_status` trả `enabled: false` hoặc chưa cài hagi-ledger.
 - 2026-12-03: ô có @-mention thì nút tắt, vì viết lại sẽ làm mất mention.

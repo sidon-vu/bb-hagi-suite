@@ -66,11 +66,15 @@ try {
     /HTTP 401/,
   );
 
-  // 5. Kiểu viết lại: kiểu "fix" gửi đúng chỉ dẫn của kiểu đó, không gửi chỉ dẫn của kiểu mặc định.
+  // 5. Kiểu viết lại: mỗi kiểu gửi đúng chỉ dẫn của nó, không lẫn chỉ dẫn của kiểu kia.
   chatBody = "";
-  await optimizePrompt(dir, cfg, "make a login page", new AbortController().signal, "fix");
-  assert.ok(chatBody.includes("Fix only spelling, grammar and punctuation"), "fix style not sent");
-  assert.ok(!chatBody.includes("Make it clear, specific and well structured"), "default style leaked into fix");
+  await optimizePrompt(dir, cfg, "make a login page", new AbortController().signal, "delusional");
+  assert.ok(chatBody.includes("order of magnitude"), "delusional style not sent");
+  assert.ok(!chatBody.includes("deeper version of the task"), "ambitious style leaked into delusional");
+  chatBody = "";
+  await optimizePrompt(dir, cfg, "make a login page", new AbortController().signal);
+  assert.ok(chatBody.includes("deeper version of the task"), "default style is not ambitious");
+  assert.ok(!chatBody.includes("order of magnitude"), "delusional style leaked into default");
 
   console.log("PASS pi-smoke: 5 checks");
 } finally {

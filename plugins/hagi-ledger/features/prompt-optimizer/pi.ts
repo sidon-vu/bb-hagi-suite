@@ -8,21 +8,41 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { PromptStyle } from "./schema";
 
-// Chữ gửi cho model: tiếng Anh, viết cố định. Mỗi kiểu một câu chỉ dẫn riêng.
+// Chữ gửi cho model: tiếng Anh, viết cố định. Mỗi kiểu rút từ một skill trong magpie Library
+// (shortcut: chép tóm tắt, không đọc lại skill khi chạy; skill đổi thì sửa tay ở đây).
+// Hai skill gốc dặn "nói ra các bước rồi viết lại"; ở đây model làm thầm và chỉ trả bản viết lại,
+// vì kết quả đi thẳng vào ô chat. Không có công cụ nên không đọc được code của dự án.
 const STYLE_PROMPTS: Record<PromptStyle, string> = {
-  clear: "Make it clear, specific and well structured.",
-  short: "Make it as short as possible. Cut filler and repetition, but keep every requirement.",
-  detailed:
-    "Make it detailed. State the goal, the context to check, the steps, and acceptance criteria the agent can check when it is done.",
-  fix: "Fix only spelling, grammar and punctuation. Keep the wording, structure and meaning otherwise unchanged.",
+  // be-ambitious: sâu hơn chứ không rộng hơn.
+  ambitious: [
+    "Make it a deeper version of the task, not a bigger one. Keep the goal and scope.",
+    "Work out silently, for the field the task belongs to:",
+    "(1) what a top professional would do here that the user is not asking for;",
+    "(2) the rawest source material they would start from instead of digested summaries;",
+    "(3) the specific methods and tools they would use;",
+    "(4) what, other than the user or the model, would show the result is right (a test, reproduction, benchmark, ground-truth data, a reviewer), and what counts as pass or fail.",
+    "Then rewrite the prompt so it asks for exactly that.",
+    "Do not add deliverables or features. Do not invent sources or tools you are not sure exist.",
+  ].join(" "),
+  // be-delusional: đẩy mục tiêu lên một bậc độ lớn, cùng trục, kèm ràng buộc cứng.
+  delusional: [
+    "Push the target of the task by an order of magnitude on the same axis, without adding scope.",
+    "Work out silently:",
+    "(1) the modest ceiling the request settles for;",
+    "(2) the sharpest escalation: a 10x-100x leap on a measurable metric, radical subtraction of 50%+ while keeping behavior, total systematization over every case instead of one, or exhaustive proof or counterexample search;",
+    "(3) the hard invariant that must stay true, for example no regressions and unchanged behavior;",
+    "(4) the proof bar: an objective measurement, test or counterexample search, including what evidence shows the true ceiling if the full target is impossible.",
+    "Then rewrite the prompt as a punchy, concrete, falsifiable ask that states the target (a number or 'every'), the baseline to measure from, the invariant and the verification bar.",
+    "No vague words like 'world-class' or 'dramatically'.",
+  ].join(" "),
 };
 
 const systemPrompt = (style: PromptStyle) =>
   [
     "You rewrite a user's prompt for an AI coding agent.",
     STYLE_PROMPTS[style],
-    "Keep the user's intent and language. Do not answer it.",
-    "Return only the rewritten prompt, with no preface or commentary.",
+    "Keep the user's language. Do not answer or carry out the task.",
+    "Return only the rewritten prompt, with no preface, analysis or commentary.",
   ].join(" ");
 
 export interface MagpieConfig {
@@ -62,7 +82,7 @@ export async function optimizePrompt(
   cfg: MagpieConfig,
   prompt: string,
   signal: AbortSignal,
-  style: PromptStyle = "clear",
+  style: PromptStyle = "ambitious",
 ): Promise<string> {
   const root = cfg.url.trim().replace(/\/+$/, "");
   if (!root) throw new PromptError("no-url");

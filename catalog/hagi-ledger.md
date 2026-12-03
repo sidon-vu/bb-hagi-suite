@@ -4,7 +4,8 @@ Như hg-ledger của paseo-hagi: nhiều tài khoản cho một provider, cô l�
 
 ## Quyết định đã chốt
 
-- 2026-12-03: tối ưu prompt có 4 kiểu: `clear` (rõ ràng, có cấu trúc, mặc định), `short` (ngắn gọn), `detailed` (chi tiết, có tiêu chí kiểm tra), `fix` (chỉ sửa chính tả và ngữ pháp). Chỉ dẫn gửi cho model viết tiếng Anh. Kiểu lưu ở cài đặt `optimizerStyle`; kiểu lạ thì rơi về `clear`. Chưa kiểm: model có giữ đúng kiểu `fix` trên Magpie thật không (đã kiểm bằng Magpie giả trong `test/pi-smoke.mts`, 5 check).
+- 2026-12-03: tối ưu prompt có đúng 2 kiểu, lấy từ 2 skill trong magpie Library (đã chốt từ đầu): `ambitious` = skill `be-ambitious`, tên hiện "Chuyên gia" (mặc định, sâu hơn chứ không rộng hơn); `delusional` = skill `be-delusional`, tên hiện "Tham vọng" (đẩy mục tiêu lên một bậc độ lớn, kèm ràng buộc cứng). Chỉ dẫn gửi cho model viết tiếng Anh, chép tóm tắt từ 2 skill vào `pi.ts` (không đọc skill lúc chạy, vì magpie có lúc không chạy). Model làm bước phân tích thầm và chỉ trả bản viết lại. Kiểu lưu ở cài đặt `optimizerStyle`; giá trị lạ hoặc kiểu cũ đã bỏ thì rơi về `ambitious`. Đã nhầm một lần: 2026-12-03 tôi làm 4 kiểu chung (rõ ràng, ngắn gọn, chi tiết, sửa chính tả) thay cho 2 kiểu này, đã gỡ. Đã chốt (2026-12-03) giữ nội dung gắn trong code, không dùng skill thật của Pi: Pi chỉ liệt kê skill cho model tự chọn và cần công cụ đọc file, mà tính năng này tắt hết công cụ (`noTools: "all"`); cách `/skill:` ép dùng thì phải ghi file ra đĩa, thêm việc mà không tự đồng bộ được với magpie.
+- Chưa kiểm: model trên Magpie thật có trả đúng bản viết lại (không kèm phần phân tích) với 2 kiểu này không; test hiện dùng Magpie giả (`test/pi-smoke.mts`, 5 check).
 - 2026-12-03: Pi SDK (`@earendil-works/pi-coding-agent`) đặt ở `hagi-ledger`. Lý do: cùng chỗ với tài khoản và theo dõi token/hạn mức, sau này làm tính năng theo dõi dễ hơn. Plugin này phải luôn bật. Chưa kiểm: BB có ép plugin luôn bật không.
 - 2026-12-03: đã tạo sườn `plugins/hagi-ledger/` (package.json, server.ts, app.tsx, tsconfig.json, README.md, i18n.ts đồng bộ từ kit) và thêm vào `.bb/plugins.json`. Icon `KeyRound`. SDK 0.6.216. `bb plugin build` thành công, `npm audit` 0 lỗ hổng. Chưa thêm tính năng, chưa thêm `@earendil-works/pi-coding-agent`.
 - 2026-12-03: đã cài vào BB từ `git:https://github.com/sidon-vu/bb-hagi-suite@feat/hagi-ledger-sketch` (commit `eaafcea`, `--plugin hagi-ledger`). Trạng thái: running, log `loaded version 0.0.1`. Chưa kiểm giao diện: icon `KeyRound` và slot trong app.
@@ -19,7 +20,7 @@ Trạng thái: `dự kiến` · `đang làm` · `xong` · `bỏ`.
 
 | Tính năng | Khóa công tắc | Trạng thái | Lấy ý từ plugin | Ghi chú |
 |---|---|---|---|---|
-| Tối ưu prompt bằng Pi (prompt-optimizer) | `promptOptimizer` | xong | — | Model chọn ở mục cài đặt từ danh sách Magpie. Kiểu viết lại ở `optimizerStyle` (4 kiểu). RPC: `ledger_optimize_prompt`, `ledger_list_models`, `ledger_set_optimizer_model`, `ledger_set_optimizer_style`, `ledger_status` (trả `enabled` và `style`, cho nút đũa phép ở hagi-chat). |
+| Tối ưu prompt bằng Pi (prompt-optimizer) | `promptOptimizer` | xong | — | Model chọn ở mục cài đặt từ danh sách Magpie. Kiểu viết lại ở `optimizerStyle` (2 kiểu: Chuyên gia, Tham vọng). RPC: `ledger_optimize_prompt`, `ledger_list_models`, `ledger_set_optimizer_model`, `ledger_set_optimizer_style`, `ledger_status` (trả `enabled` và `style`, cho nút đũa phép ở hagi-chat). |
 
 ## Plugin tham khảo (153, tạo ngày 2026-12-01 từ `bb plugin search`)
 

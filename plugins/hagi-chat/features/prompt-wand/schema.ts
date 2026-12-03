@@ -3,7 +3,7 @@ import { z } from "zod";
 // Hợp đồng RPC của hagi-ledger mà nút đũa phép gọi. Chép đúng tên và hình dạng từ
 // hagi-ledger/features/prompt-optimizer/schema.ts (hai plugin cài riêng, không import chéo).
 export const PROMPT_MAX = 20000;
-export const PROMPT_STYLES = ["clear", "short", "detailed", "fix"] as const;
+export const PROMPT_STYLES = ["ambitious", "delusional"] as const;
 export type PromptStyle = (typeof PROMPT_STYLES)[number];
 
 export const ledgerMethods = {
