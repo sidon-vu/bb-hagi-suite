@@ -1,5 +1,5 @@
-import { defineRpcContract } from "@get-bb/plugin-sdk";
 import {
+  defineRpcContract,
   experimental_InfoSection as InfoSection,
   experimental_ThreadContextCardRow as CardRow,
   experimental_useRpcQuery,
