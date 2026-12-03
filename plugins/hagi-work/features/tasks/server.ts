@@ -12,13 +12,14 @@ import { issueDescription, pendingAction, planSync, statusAfterGithubClosed } fr
 import { githubRepoOf } from "./lib/repo";
 import { groupEntries, overrideKey, parseOverrides, type Checkout, type Entry } from "./lib/checkouts";
 import { tokenFor, tokenMap } from "./lib/tokens";
+import { parsePrefixes, prefixFor } from "./lib/tracker";
 import { createStore, MIGRATIONS } from "./lib/store";
 import { MIGRATIONS as FLOW_MIGRATIONS } from "../flows/lib/store";
 
 // Năm cặp ô token: githubOwner1..5 (tên owner) và githubToken1..5 (token, secret).
 type Slot = 1 | 2 | 3 | 4 | 5;
 const SLOTS: Slot[] = [1, 2, 3, 4, 5];
-export type TasksConfig = { tasks: boolean; repoOverrides?: string } & { [N in Slot as `githubOwner${N}`]?: string } & { [N in Slot as `githubToken${N}`]?: string };
+export type TasksConfig = { tasks: boolean; repoOverrides?: string; autoTracker?: boolean; trackerPrefixes?: string } &{ [N in Slot as `githubOwner${N}`]?: string } & { [N in Slot as `githubToken${N}`]?: string };
 
 // Token theo owner: cặp nào thiếu owner hoặc token thì bỏ qua.
 const tokensOf = (cfg: TasksConfig) => tokenMap(SLOTS.map((n) => ({ owner: cfg[`githubOwner${n}`], token: cfg[`githubToken${n}`] })));
@@ -41,6 +42,24 @@ export function tasksSettings(l: Lang) {
       description: pick(l, {
         vi: "Chỉ dùng khi máy không tìm thấy folder của project. Dạng: Tên project @ máy = owner/repo, cách nhau bằng dấu chấm phẩy. Ví dụ: SanTaiKhoan @ mmo = prj88-hub/santaikhoan",
         en: "Only used when a machine can't find the project folder. Format: Project @ machine = owner/repo, separated by semicolons. Example: SanTaiKhoan @ mmo = prj88-hub/santaikhoan",
+      }),
+      default: "",
+    },
+    autoTracker: {
+      type: "boolean",
+      label: pick(l, { vi: "Tự tạo bảng BB Tasks", en: "Auto-create BB Tasks board" }),
+      description: pick(l, {
+        vi: "Project BB có repo GitHub mà chưa có bảng việc thì tự tạo bảng và liên kết với project đó. Tắt thì tự tạo tay.",
+        en: "A BB project with a GitHub repo but no task board gets one created and linked. Turn off to create boards by hand.",
+      }),
+      default: true,
+    },
+    trackerPrefixes: {
+      type: "string",
+      label: pick(l, { vi: "Prefix bảng việc (tùy chọn)", en: "Board prefixes (optional)" }),
+      description: pick(l, {
+        vi: "Dạng: Tên project=PREFIX, cách nhau bằng dấu chấm phẩy. Ví dụ: santaikhoan=STK. Không khai thì prefix lấy từ tên: SanTaiKhoan → STK, một từ như mmo → MMO.",
+        en: "Format: Project name=PREFIX, separated by semicolons. Example: santaikhoan=STK. If empty, the prefix comes from the name: SanTaiKhoan → STK, one word like mmo → MMO.",
       }),
       default: "",
     },
@@ -141,6 +160,45 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
     });
   }
 
+  // Project BB có repo GitHub mà chưa có bảng thì tạo bảng và liên kết. Prefix đã có trong BB Tasks thì bỏ qua, nên không tạo trùng.
+  // shortcut: tên trường đầu vào của createProject chưa kiểm được (CLI dùng --link-bb-project); xác minh bằng listProjects sau khi tạo.
+  async function createMissingTrackers(): Promise<void> {
+    try {
+      const cfg = await config();
+      if (cfg.autoTracker === false) return;
+      const l = lang();
+      const custom = parsePrefixes(cfg.trackerPrefixes);
+      // Một project BB có nhiều repo chỉ cần một bảng, nên gom theo project.
+      const missing = [...new Map((await loadPairs(cfg)).filter((p) => p.repo && !p.tracker).map((p) => [p.projectId, p])).values()];
+      if (!missing.length) return;
+      const taken = new Set((await call("listProjects", {}, outProjects)).projects.map((x) => x.prefix.toUpperCase()));
+      for (const p of missing) {
+        const prefix = prefixFor(p.projectName, custom);
+        if (!prefix) {
+          bb.log.warn(pick(l, { vi: `Không tạo được prefix cho ${p.projectName}. Khai trong cài đặt trackerPrefixes.`, en: `No prefix for ${p.projectName}. Set it in trackerPrefixes.` }));
+          continue;
+        }
+        if (taken.has(prefix)) {
+          bb.log.warn(pick(l, { vi: `Prefix ${prefix} đã có trong BB Tasks, bỏ qua ${p.projectName}. Đổi trong cài đặt trackerPrefixes.`, en: `Prefix ${prefix} already exists in BB Tasks, skipped ${p.projectName}. Change it in trackerPrefixes.` }));
+          continue;
+        }
+        try {
+          await call("createProject", { name: p.projectName, prefix, linkedBbProjectId: p.projectId }, z.unknown());
+        } catch (e) {
+          bb.log.warn(pick(l, { vi: `Tạo bảng BB Tasks cho ${p.projectName} lỗi: ${errText(e)}`, en: `Creating the BB Tasks board for ${p.projectName} failed: ${errText(e)}` }));
+          continue;
+        }
+        taken.add(prefix);
+        const linked = (await call("listProjects", {}, outProjects)).projects.some((x) => x.linkedBbProjectId === p.projectId);
+        bb.log.info(linked
+          ? pick(l, { vi: `Đã tạo bảng BB Tasks ${prefix} cho ${p.projectName}.`, en: `Created BB Tasks board ${prefix} for ${p.projectName}.` })
+          : pick(l, { vi: `Đã tạo bảng ${prefix} nhưng chưa thấy liên kết với ${p.projectName}. Kiểm tra tên trường của createProject.`, en: `Created board ${prefix} but no link to ${p.projectName} is visible. Check createProject's field names.` }));
+      }
+    } catch (e) {
+      bb.log.warn(`Tự tạo bảng BB Tasks lỗi: ${errText(e)}`);
+    }
+  }
+
   const lastOf = (key: string): SyncSummary | null => {
     const v = store.getState(`last:${key}`);
     return v ? (JSON.parse(v) as SyncSummary) : null;
@@ -158,6 +216,7 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
   };
 
   async function doSync(): Promise<SyncSummary[]> {
+    await createMissingTrackers();
     const cfg = await config();
     const tokens = tokensOf(cfg);
     if (!tokens.size) return [];
@@ -241,6 +300,9 @@ export function registerTasks(bb: BbPluginApi, lang: () => Lang, config: () => P
       return fail(errText(e));
     }
   }
+
+  // Nạp plugin thì tạo bảng luôn, không chờ lần đồng bộ 10 phút tới. Hàm tự bắt lỗi nên không cần await.
+  void createMissingTrackers();
 
   // Chạy mỗi 10 phút; tắt công tắc thì không làm gì (bỏ qua, không gọi GitHub).
   bb.background.schedule("github-sync", "*/10 * * * *", async () => {
