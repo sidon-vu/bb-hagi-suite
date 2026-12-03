@@ -78,6 +78,7 @@ export default async function plugin(bb: BbPluginApi) {
   });
 
   bb.rpc.register(rpcContract, {
+    ledger_status: async () => ({ enabled: (await optimizer.get()).promptOptimizer }),
     ledger_optimize_prompt: async ({ prompt }, ctx) => {
       const v = await optimizer.get();
       if (!v.promptOptimizer) throw new Error(messages.off);

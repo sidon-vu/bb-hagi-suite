@@ -4,6 +4,25 @@
 
 Gộp ngày 2026-12-01 từ: `hagi-chat-reading`, `hagi-rich-render`, `hagi-composer`. Mỗi phần dưới giữ nguyên bảng của catalog cũ.
 
+## Nút đũa phép (prompt-wand)
+
+Nút trong ô nhập: bấm để viết lại chữ trong ô bằng `hagi-ledger` (`ledger_optimize_prompt`). Không gửi, chỉ thay chữ.
+
+Trạng thái: `đang làm` (build pass, chưa thử trên BB).
+
+| Tính năng | Khóa công tắc | Trạng thái | Lấy ý từ plugin | Ghi chú |
+|---|---|---|---|---|
+| Nút đũa phép | `promptOptimizer` (ở hagi-ledger) | đang làm | — | `app.composer.customize` → `actions`; code ở `features/prompt-wand/` |
+
+Quyết định đã chốt:
+- 2026-12-03: nút chỉ thay chữ trong ô, không gửi. Ghi bằng `replace`, giữ file đính kèm.
+- 2026-12-03: công tắc nằm ở hagi-ledger, hagi-chat không có công tắc riêng. Nút ẩn khi `ledger_status` trả `enabled: false` hoặc chưa cài hagi-ledger.
+- 2026-12-03: ô có @-mention thì nút tắt, vì viết lại sẽ làm mất mention.
+- 2026-12-03: nếu người dùng sửa chữ trong lúc chờ thì không ghi đè, báo lại.
+- Nút chỉ hiện khi composer mở rộng, vì SDK không hiện `actions` ở layout thu gọn.
+
+Chưa kiểm: bật/tắt công tắc có ẩn/hiện nút ngay không (query `ledger_status` có tải lại khi đổi cài đặt không); chạy thật trong BB; `hagi-chat` đang ghim SDK 0.6.157, BB là 0.6.216 (build vẫn pass, bb cảnh báo).
+
 ## Phần cũ: hagi-chat-reading
 
 Đọc và tìm trong cuộc trò chuyện: tìm kiếm, mốc giờ, minimap, ghim lượt hỏi, tooltip link.

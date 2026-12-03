@@ -18,7 +18,7 @@ Trạng thái: `dự kiến` · `đang làm` · `xong` · `bỏ`.
 
 | Tính năng | Khóa công tắc | Trạng thái | Lấy ý từ plugin | Ghi chú |
 |---|---|---|---|---|
-|  |  |  |  |  |
+| Tối ưu prompt bằng Pi (prompt-optimizer) | `promptOptimizer` | xong | — | Model chọn ở mục cài đặt từ danh sách Magpie. RPC: `ledger_optimize_prompt`, `ledger_list_models`, `ledger_set_optimizer_model`, `ledger_status` (cho nút đũa phép ở hagi-chat). |
 
 ## Plugin tham khảo (153, tạo ngày 2026-12-01 từ `bb plugin search`)
 
