@@ -13,6 +13,7 @@ export const optimizerSettings = z
     url: z.string().max(500),
     model: z.string().max(200),
     style: z.enum(PROMPT_STYLES),
+    language: z.enum(["vi", "en"]),
   })
   .strict();
 export type OptimizerSettings = z.infer<typeof optimizerSettings>;

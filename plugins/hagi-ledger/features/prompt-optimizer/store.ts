@@ -7,7 +7,7 @@ import { optimizerSettings, type OptimizerSettings } from "./schema";
 // Chữ thường: bb.storage.kv. Khoá Magpie: file riêng quyền 0600, không bao giờ gửi về trang.
 
 const KV_KEY = "optimizer";
-const DEFAULTS: OptimizerSettings = { enabled: false, url: "", model: "", style: "ambitious" };
+const DEFAULTS: OptimizerSettings = { enabled: false, url: "", model: "", style: "ambitious", language: "vi" };
 
 export function createStore(bb: BbPluginApi) {
   const keyFile = () => join(bb.storage.experimental_directory(), "magpie.key");

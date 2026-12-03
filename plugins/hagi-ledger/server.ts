@@ -1,5 +1,5 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { languageSetting, pick, toLang } from "./i18n";
+import { pick, type Lang } from "./i18n";
 import { rpcContract } from "./features/prompt-optimizer/contract";
 import { listMagpieModels, optimizePrompt, PromptError } from "./features/prompt-optimizer/pi";
 import type { OptimizerSettings } from "./features/prompt-optimizer/schema";
@@ -7,16 +7,14 @@ import { createStore } from "./features/prompt-optimizer/store";
 
 export default async function plugin(bb: BbPluginApi) {
   bb.log.info("loaded");
-  // Ngôn ngữ là cài đặt duy nhất BB vẽ. Mọi cài đặt khác của Ledger do form riêng (app.tsx) vẽ và lưu.
-  const language = bb.settings.define(languageSetting);
-  const lang = toLang((await language.get()).language);
-
-  // Tính năng: tối ưu prompt bằng Pi SDK (nút đũa phép ở hagi-chat gọi RPC này). Mặc định tắt.
-  // Cài đặt lưu ở store.ts, không qua bb.settings.define, nên BB không vẽ thêm ô nào cho nó.
+  // Mọi cài đặt của Ledger (kể cả ngôn ngữ) do form riêng (app.tsx) vẽ và lưu ở store.ts.
+  // Không dùng bb.settings.define, nên BB không vẽ thêm ô nào. Đây là tính năng tối ưu prompt
+  // bằng Pi SDK (nút đũa phép ở hagi-chat gọi RPC này), mặc định tắt.
   const store = createStore(bb);
   const withKey = async (v: OptimizerSettings) => ({ ...v, hasKey: (await store.readKey()) !== "" });
 
-  const messages = {
+  // Đọc ngôn ngữ mỗi lần gọi để đổi ngôn ngữ có hiệu lực ngay, không cần reload plugin.
+  const messagesFor = (lang: Lang) => ({
     off: pick(lang, { vi: "Tính năng tối ưu prompt đang tắt.", en: "Prompt optimizer is off." }),
     "no-url": pick(lang, { vi: "Chưa điền địa chỉ Magpie.", en: "Magpie address is not set." }),
     "no-key": pick(lang, { vi: "Chưa nhập khoá Magpie.", en: "Magpie key is not set." }),
@@ -29,10 +27,11 @@ export default async function plugin(bb: BbPluginApi) {
       vi: "Không lấy được danh sách model từ Magpie. Kiểm tra địa chỉ và khoá.",
       en: "Could not load the model list from Magpie. Check the address and key.",
     }),
-  };
+  });
 
   // Lỗi đã biết thì báo đúng chữ; lỗi lạ thì ghi log (không có khoá) rồi báo chung.
-  const fail = (error: unknown): never => {
+  const fail = (error: unknown, lang: Lang): never => {
+    const messages = messagesFor(lang);
     if (error instanceof PromptError) throw new Error(messages[error.code]);
     bb.log.warn(`magpie: ${error instanceof Error ? error.message : String(error)}`);
     throw new Error(messages["list-failed"]);
@@ -52,6 +51,7 @@ export default async function plugin(bb: BbPluginApi) {
     },
     ledger_optimize_prompt: async ({ prompt, style }, ctx) => {
       const v = await store.read();
+      const messages = messagesFor(v.language);
       if (!v.enabled) throw new Error(messages.off);
       try {
         const text = await optimizePrompt(
@@ -69,11 +69,11 @@ export default async function plugin(bb: BbPluginApi) {
     },
     ledger_list_models: async (_input, ctx) => {
       const v = await store.read();
-      if (!v.enabled) throw new Error(messages.off);
+      if (!v.enabled) throw new Error(messagesFor(v.language).off);
       try {
         return { models: await listMagpieModels(cfgOf(v, await store.readKey()), ctx.experimental_signal) };
       } catch (error) {
-        return fail(error);
+        return fail(error, v.language);
       }
     },
     // Ghi model đã chọn. Chọn từ danh sách Magpie, nên không kiểm tra lại ở đây.

@@ -1,13 +1,9 @@
-import {
-  experimental_useRpcMutation,
-  experimental_useRpcQuery,
-  useSettings,
-} from "@get-bb/plugin-sdk/app";
+import { experimental_useRpcMutation, experimental_useRpcQuery } from "@get-bb/plugin-sdk/app";
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
-import { pick, toLang, type Text } from "../../i18n";
+import { pick, type Lang, type Text } from "../../i18n";
 import { PROMPT_STYLES, promptOptimizerMethods, type OptimizerSettings } from "./schema";
 
-// Form cài đặt của Ledger: 2 khung có nút mở/đóng. Ngôn ngữ vẫn do BB vẽ ở trên cùng.
+// Form cài đặt của Ledger: nút chọn ngôn ngữ ở trên cùng, rồi 2 khung có nút mở/đóng.
 // Địa chỉ và khoá lưu khi rời ô; công tắc, kiểu, model lưu ngay khi bấm.
 
 const t = {
@@ -46,6 +42,7 @@ const t = {
   expand: { vi: "Mở rộng", en: "Expand" } as Text,
 };
 
+const LANGS: [Lang, string][] = [["vi", "Tiếng Việt"], ["en", "English"]];
 const small: CSSProperties = { fontSize: 13 };
 const input: CSSProperties = { ...small, width: "100%", height: 34, padding: "0 10px", borderRadius: 6, background: "transparent", color: "inherit" };
 
@@ -88,8 +85,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 export function OptimizerSettingsForm() {
-  const lang = toLang(useSettings().values?.language);
-  const q = experimental_useRpcQuery({ contract: promptOptimizerMethods, method: "ledger_get_settings", input: {} });
+  const q =experimental_useRpcQuery({ contract: promptOptimizerMethods, method: "ledger_get_settings", input: {} });
   const save = experimental_useRpcMutation({ contract: promptOptimizerMethods, method: "ledger_save_settings" });
 
   // Giá trị đã lưu (từ máy chủ) và chữ đang gõ trong 2 ô địa chỉ/khoá.
@@ -104,6 +100,7 @@ export function OptimizerSettingsForm() {
     }
   }, [q.data, saved]);
 
+  const lang: Lang = saved?.language ?? "vi";
   const on = saved?.enabled === true;
   const models = experimental_useRpcQuery({
     contract: promptOptimizerMethods,
@@ -134,6 +131,25 @@ export function OptimizerSettingsForm() {
 
   return (
     <div className="flex flex-col" style={{ gap: 14 }}>
+      <div className="flex items-center justify-between" role="group" aria-label="Ngôn ngữ / Language">
+        <span style={{ ...small, fontWeight: 600 }}>Ngôn ngữ / Language</span>
+        <div className="flex" style={{ gap: 8 }}>
+          {LANGS.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              disabled={busy}
+              aria-pressed={value === saved.language}
+              onClick={() => value !== saved.language && void commit({ language: value })}
+              className={`rounded-md border ${value === saved.language ? "border-primary bg-primary/10" : "border-border hover:bg-muted"}`}
+              style={{ ...small, padding: "5px 12px" }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <Group title={pick(lang, t.magpieTitle)} collapse={pick(lang, t.collapse)} expand={pick(lang, t.expand)}>
         <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 14, alignItems: "start" }}>
           <Field label={pick(lang, t.url)} hint={pick(lang, t.urlHint)}>
