@@ -5,7 +5,7 @@ import { tokenMap } from "./lib/tokens";
 
 type Slot = 1 | 2 | 3 | 4 | 5;
 const SLOTS: Slot[] = [1, 2, 3, 4, 5];
-export type GithubConfig = { [N in Slot as `githubOwner${N}`]?: string } & { [N in Slot as `githubToken${N}`]?: string };
+export type GithubConfig = { [N in Slot as `githubOwner${N}`]?: string } & { [N in Slot as `githubToken${N}`]?: string } & { backlogCreateIssues?: boolean };
 
 // Token theo owner: cặp nào thiếu owner hoặc token thì bỏ qua.
 export const tokensOf = (cfg: GithubConfig) => tokenMap(SLOTS.map((n) => ({ owner: cfg[`githubOwner${n}`], token: cfg[`githubToken${n}`] })));
@@ -29,6 +29,15 @@ const token = (l: Lang, n: Slot) => ({
 /** Cài đặt của Backlog. Trả về mô tả để server.ts gộp chung một lần define. */
 export function githubSettings(l: Lang) {
   return {
+    backlogCreateIssues: {
+      type: "boolean" as const,
+      label: pick(l, { vi: "Backlog: cho tạo issue GitHub", en: "Backlog: allow creating GitHub issues" }),
+      description: pick(l, {
+        vi: "Bật thì thẻ task có nút 'Tạo issue GitHub' (ghi ra GitHub, cần token có quyền ghi issue của repo). Mặc định tắt: chỉ kéo issue về, không ghi gì ra ngoài.",
+        en: "When on, task cards get a 'Create GitHub issue' button (writes to GitHub; the token needs permission to write issues on the repo). Off by default: issues are only pulled, nothing is written out.",
+      }),
+      default: false,
+    },
     githubOwner1: owner(l, 1),
     githubToken1: token(l, 1),
     githubOwner2: owner(l, 2),

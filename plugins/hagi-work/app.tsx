@@ -18,5 +18,5 @@ export default definePluginApp((app) => {
   // Trang Flow ở thanh trái: danh sách flow/mẫu/run. Công tắc `flows` tắt thì trang chỉ hiện một dòng báo.
   app.slots.navPanel({ id: "flow", title: "Flow", icon: "Workflow", path: FLOW_PANEL_PATH, component: FlowPanel });
   // Trang Backlog thay mục Tasks cũ (Việc đã gỡ). Công tắc `backlog` tắt thì trang chỉ hiện một dòng báo.
-  app.slots.navPanel({ id: "backlog", title: "Backlog", icon: "ListChecks", path: BACKLOG_PANEL_PATH, component: BacklogPanel });
+  app.slots.navPanel({ id: "backlog", title: "Backlog", icon: "Archive", path: BACKLOG_PANEL_PATH, component: BacklogPanel });
 });

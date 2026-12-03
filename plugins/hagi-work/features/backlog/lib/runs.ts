@@ -23,9 +23,13 @@ export const MIGRATIONS = [
   `CREATE INDEX IF NOT EXISTS backlog_runs_by_task ON backlog_runs (task_id, id)`,
 ];
 
+/** Nối cuối chuỗi migration của plugin (sau BACKLOG_TASK_MIGRATIONS). */
+export const BACKLOG_RUN_FLOW_MIGRATIONS = [`ALTER TABLE backlog_runs ADD COLUMN flow_run_id TEXT`];
+
 export interface NewRun {
   taskId: number;
   threadId: string | null;
+  flowRunId?: string | null;
   providerId: string;
   model: string;
   reasoningLevel: string | null;
@@ -57,9 +61,10 @@ interface RunRow {
   started_at: number;
   updated_at: number;
   finished_at: number | null;
+  flow_run_id: string | null;
 }
 
-const COLUMNS = `id, task_id, thread_id, state, provider_id, model, reasoning_level, model_label, why, note, summary, started_at, updated_at, finished_at`;
+const COLUMNS = `id, task_id, thread_id, state, provider_id, model, reasoning_level, model_label, why, note, summary, started_at, updated_at, finished_at, flow_run_id`;
 
 const toRun = (r: RunRow): Run => ({
   id: r.id,
@@ -76,6 +81,7 @@ const toRun = (r: RunRow): Run => ({
   startedAt: r.started_at,
   updatedAt: r.updated_at,
   finishedAt: r.finished_at,
+  flowRunId: r.flow_run_id,
 });
 
 export function createRunStore(db: Database) {
@@ -83,10 +89,10 @@ export function createRunStore(db: Database) {
     create(input: NewRun, now = Date.now()): Run {
       const info = db
         .prepare(
-          `INSERT INTO backlog_runs (task_id, thread_id, state, provider_id, model, reasoning_level, model_label, why, started_at, updated_at)
-           VALUES (?, ?, 'running', ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO backlog_runs (task_id, thread_id, state, provider_id, model, reasoning_level, model_label, why, started_at, updated_at, flow_run_id)
+           VALUES (?, ?, 'running', ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(input.taskId, input.threadId, input.providerId, input.model, input.reasoningLevel, input.modelLabel, input.why, now, now);
+        .run(input.taskId, input.threadId, input.providerId, input.model, input.reasoningLevel, input.modelLabel, input.why, now, now, input.flowRunId ?? null);
       return this.get(Number(info.lastInsertRowid))!;
     },
 

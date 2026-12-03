@@ -23,6 +23,45 @@ export function laneOf(status: TaskStatus, runState: RunState | null): Lane {
   return "work";
 }
 
+/** Đầu vào của một run Flow cho task (startRun nhận 1–8000 ký tự). */
+export function flowInput(task: Pick<BacklogTask, "id" | "title" | "doneWhen" | "notes">): string {
+  const parts = [`Task #${task.id}: ${task.title}`];
+  if (task.doneWhen) parts.push(`Done when: ${task.doneWhen}`);
+  if (task.notes) parts.push(`Notes: ${task.notes}`);
+  return parts.join("\n\n").slice(0, 8000);
+}
+
+/** Nội dung issue GitHub tạo từ task. */
+export function issueBody(task: Pick<BacklogTask, "doneWhen" | "notes">): string {
+  const parts: string[] = [];
+  if (task.doneWhen) parts.push(`**Done when:** ${task.doneWhen}`);
+  if (task.notes) parts.push(task.notes);
+  return parts.join("\n\n");
+}
+
+/** Cái Backlog cần biết về một run của Flow (không kéo kiểu của Flow vào đây). */
+export interface FlowRunInfo {
+  status: "running" | "stopping" | "waiting-human" | "done" | "failed" | "stopped";
+  error: string | null;
+  question: string | null;
+}
+
+/** Trạng thái run của Backlog theo run của Flow. Flow xong thành `check` (người kiểm rồi bấm Xong), không tự đánh dấu task xong. */
+export function flowRunPatch(info: FlowRunInfo): { state: RunState; note: string | null; summary: string | null; finished: boolean } {
+  switch (info.status) {
+    case "waiting-human":
+      return { state: "needs_you", note: info.question, summary: null, finished: false };
+    case "failed":
+      return { state: "failed", note: null, summary: info.error ?? "Flow failed.", finished: true };
+    case "stopped":
+      return { state: "failed", note: null, summary: "Flow was stopped.", finished: true };
+    case "done":
+      return { state: "check", note: null, summary: "Flow finished. Check the result, then mark the task done.", finished: true };
+    default:
+      return { state: "running", note: null, summary: null, finished: false };
+  }
+}
+
 export interface ModelRule {
   key: string;
   label: string;

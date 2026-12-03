@@ -2,6 +2,8 @@
 .hagi-backlog { display: flex; flex-direction: column; gap: 10px; padding: 12px; min-width: 0; }
 .hagi-backlog__head, .hagi-backlog__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hagi-backlog__form { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border, #8884); border-radius: 8px; padding: 10px; max-width: 560px; }
+.hagi-backlog input, .hagi-backlog select, .hagi-backlog textarea { font: inherit; }
+.hagi-backlog__repo { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; }
 .hagi-backlog__form textarea { resize: vertical; }
 .hagi-backlog__board { display: flex; gap: 10px; overflow-x: auto; align-items: flex-start; padding-bottom: 6px; }
 .hagi-backlog__col { flex: 1 0 190px; min-width: 190px; display: flex; flex-direction: column; gap: 8px; background: var(--card, transparent); border: 1px solid var(--border, #8884); border-radius: 8px; padding: 8px; }

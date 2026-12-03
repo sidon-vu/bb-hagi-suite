@@ -85,3 +85,14 @@ test("importIssue: body rỗng thành notes null; task nhập tay (repo null) kh
   store.create(input);
   assert.equal(store.list().length, 3); // 1 issue + 2 task nhập tay
 });
+
+test("linkIssue: gắn issue vào task; trùng (repo, số) với task khác thì từ chối", () => {
+  const store = openStore();
+  const a = store.create(input);
+  const b = store.create(input);
+  const linked = store.linkIssue(a.id, "o/r", 7, "https://github.com/o/r/issues/7");
+  assert.equal(linked?.issueNumber, 7);
+  assert.equal(linked?.repo, "o/r");
+  assert.equal(store.linkIssue(b.id, "o/r", 7, "https://github.com/o/r/issues/7"), null);
+  assert.equal(store.get(b.id)?.issueNumber, null);
+});

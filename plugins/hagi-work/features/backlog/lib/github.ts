@@ -4,8 +4,10 @@ import type { IssueRef } from "./tasks";
 const API = "https://api.github.com";
 
 export class GithubError extends Error {
-  constructor(readonly status: number, message: string) {
+  readonly status: number;
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }
 
@@ -20,6 +22,24 @@ async function get<T>(token: string, path: string): Promise<T> {
   });
   if (!res.ok) throw new GithubError(res.status, `GitHub GET ${path.split("?")[0]} → HTTP ${res.status}`);
   return (await res.json()) as T;
+}
+
+/** Tạo issue mới (ghi ra ngoài: chỉ gọi khi người dùng bấm và công tắc bật). 403/404 thường là token thiếu quyền ghi issue của repo. */
+export async function createIssue(repo: string, token: string, title: string, body: string): Promise<{ number: number; url: string }> {
+  const res = await fetch(`${API}/repos/${repo}/issues`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "hagi-work",
+    },
+    body: JSON.stringify({ title, body }),
+  });
+  if (!res.ok) throw new GithubError(res.status, `GitHub POST /repos/${repo}/issues → HTTP ${res.status}`);
+  const j = (await res.json()) as { number: number; html_url: string };
+  return { number: j.number, url: j.html_url };
 }
 
 type RawIssue = { number: number; title: string; body: string | null; html_url: string; pull_request?: unknown };

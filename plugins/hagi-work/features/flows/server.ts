@@ -2470,6 +2470,16 @@ export function registerFlows(bb: BbPluginApi, lang: () => Lang = () => "en") {
       unclaim(runId);
     }
   });
+
+  // Cho Backlog chạy task qua flow (xem backlog/lib/flow-bridge.ts).
+  return {
+    graphs: () => [...store.listGraphs(), ...TEMPLATES].map((g) => ({ id: g.id, name: g.name })),
+    startRun: (args: { graphId: string; input: string; threadId: string; projectId: string | null }) => startRun(args),
+    runInfo: (runId: string) => {
+      const dto = toDto(runId);
+      return dto ? { status: dto.status, error: dto.error, question: dto.pendingQuestion?.question ?? null } : null;
+    },
+  };
 }
 
 export { START_NODE, END_NODE };

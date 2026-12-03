@@ -34,6 +34,7 @@ export default async function plugin(bb: BbPluginApi) {
     ...githubSettings(l),
   });
   // Đăng ký lúc nạp: tắt thì không có tool/lệnh/dịch vụ nào chạy. shortcut: đổi công tắc cần reload, đủ cho 1 người dùng.
-  if ((await settings.get()).flows === true) registerFlows(bb, () => lang);
-  if ((await settings.get()).backlog === true) registerBacklog(bb, () => lang, () => settings.get());
+  const flows = (await settings.get()).flows === true ? registerFlows(bb, () => lang) : null;
+  // Backlog chạy task qua Flow khi cả hai công tắc bật.
+  if ((await settings.get()).backlog === true) registerBacklog(bb, () => lang, () => settings.get(), flows);
 }

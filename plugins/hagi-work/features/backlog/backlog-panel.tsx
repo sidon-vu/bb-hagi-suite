@@ -5,6 +5,7 @@ import { useRealtime, useRpc, useSettings, type PluginNavPanelProps } from "@get
 import { REALTIME, type Lane, type Run, type Task, type TaskStatus } from "./contract";
 import { laneOf, pickModel } from "./lib/logic";
 import type { rpcContract } from "./rpc";
+import { REALTIME as FLOW_REALTIME } from "../flows/run-card";
 import { useT } from "../use-t";
 
 export const BACKLOG_PANEL_PATH = "backlog";
@@ -32,6 +33,15 @@ const MOVES: Record<Lane, TaskStatus[]> = {
   done: ["todo"],
 };
 const REPO_KEY = "hagi-backlog-repo";
+const REPO_RE = /^[^/\s]+\/[^/\s]+$/;
+/** Gợi ý khi cột trống, để người mới biết cột này dùng làm gì. */
+const LANE_HINT: Record<Lane, [string, string]> = {
+  queue: ["Task đã chốt, chưa làm. Agent thêm bằng backlog_add sau khi bạn chốt phân tích.", "Locked-in tasks not started yet. Agents add them with backlog_add after you confirm the analysis."],
+  work: ["Task đang chạy (bằng agent hoặc Flow).", "Tasks being worked on (by an agent or a Flow)."],
+  me: ["Việc cần bạn trả lời hoặc kiểm tra.", "Things that need your answer or check."],
+  others: ["Đang chờ người hoặc việc khác.", "Waiting on someone or something else."],
+  done: ["Task đã xong.", "Finished tasks."],
+};
 
 interface Draft {
   id: number | null;
@@ -71,20 +81,27 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
   const [repo, setRepo] = useState(() => localStorage.getItem(REPO_KEY) ?? "");
   // Task đang chờ bấm lần hai để xoá.
   const [armed, setArmed] = useState<number | null>(null);
+  // Flow chọn được + công tắc tạo issue; task đang mở ô chọn flow và flow đã chọn.
+  const [options, setOptions] = useState<{ flows: { id: string; name: string }[]; issuesEnabled: boolean }>({ flows: [], issuesEnabled: false });
+  const [flowFor, setFlowFor] = useState<number | null>(null);
+  const [graphId, setGraphId] = useState("");
 
   const refetch = useCallback(() => {
     if (!on) return;
     rpc
       .call("backlog_tasks", {})
       .then(async ({ tasks: list }) => {
-        const { runs: latest } = await rpc.call("backlog_runs", { taskIds: list.map((x) => x.id).slice(0, 500) });
+        const [{ runs: latest }, opts] = await Promise.all([rpc.call("backlog_runs", { taskIds: list.map((x) => x.id).slice(0, 500) }), rpc.call("backlog_options", {})]);
         setRuns(Object.fromEntries(latest.map((r) => [r.taskId, r])));
+        setOptions(opts);
         setTasks(list);
       })
       .catch((e) => setError(String(e?.message ?? e)));
   }, [rpc, on]);
   useEffect(refetch, [refetch]);
   useRealtime(REALTIME, refetch);
+  // Flow tự báo khi run đổi bước/xong; tải lại để thẻ đổi cột theo.
+  useRealtime(FLOW_REALTIME, refetch);
 
   const act = async (fn: () => Promise<{ ok?: boolean; message?: string } | void>) => {
     setError(null);
@@ -136,8 +153,21 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
       return rpc.call("backlog_import_issues", { repo: r });
     });
 
+  const repoOk = REPO_RE.test(repo.trim());
+  const startFlow = (id: number) => act(async () => {
+    const r = await rpc.call("backlog_start", { id, graphId });
+    if (r.ok) setFlowFor(null);
+    return r;
+  });
+  const createIssue = (id: number) => act(() => {
+    localStorage.setItem(REPO_KEY, repo.trim());
+    return rpc.call("backlog_issue_create", { id, repo: repo.trim() });
+  });
+
   const card = (task: Task, lane: Lane) => {
     const run = runs[task.id];
+    const canFlow = lane === "queue" && options.flows.length > 0 && task.sourceThreadId !== null;
+    const canIssue = options.issuesEnabled && task.issueNumber === null;
     // Chưa có run thì hiện model sẽ được khuyên (tính tại chỗ, cùng luật với backlog_next).
     const model = run && lane !== "queue" ? run.modelLabel : pickModel(task).modelLabel;
     const detail = run && (lane === "me" || lane === "done") ? run.summary : null;
@@ -158,6 +188,12 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
               {lane === "done" && s === "todo" ? t("Mở lại", "Reopen") : t(...STATUS_LABEL[s])}
             </button>
           ))}
+          {canFlow ? (
+            <button type="button" className="hagi-flow__btn" disabled={busy} onClick={() => { setFlowFor(flowFor === task.id ? null : task.id); if (graphId === "") setGraphId(options.flows[0]!.id); }}>{t("Chạy bằng Flow", "Run with Flow")}</button>
+          ) : null}
+          {canIssue ? (
+            <button type="button" className="hagi-flow__btn" disabled={busy || !repoOk} title={repoOk ? undefined : t("Điền owner/repo ở trên cùng", "Fill owner/repo at the top")} onClick={() => void createIssue(task.id)}>{t("Tạo issue GitHub", "Create GitHub issue")}</button>
+          ) : null}
           <button type="button" className="hagi-flow__btn" disabled={busy} onClick={() => setDraft(toDraft(task))}>{t("Sửa", "Edit")}</button>
           <button
             type="button"
@@ -168,6 +204,14 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
             {armed === task.id ? t("Bấm lần nữa để xoá", "Press again to delete") : t("Xoá", "Delete")}
           </button>
         </div>
+        {canFlow && flowFor === task.id ? (
+          <div className="hagi-backlog__actions">
+            <select aria-label="Flow" value={graphId} onChange={(e) => setGraphId(e.target.value)}>
+              {options.flows.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </select>
+            <button type="button" className="hagi-flow__btn hagi-flow__btn--primary" disabled={busy || graphId === ""} onClick={() => void startFlow(task.id)}>{t("Chạy", "Run")}</button>
+          </div>
+        ) : null}
       </article>
     );
   };
@@ -199,8 +243,10 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
     <div className="hagi-backlog">
       <div className="hagi-backlog__head">
         <button type="button" className="hagi-flow__btn hagi-flow__btn--primary" disabled={busy} onClick={() => setDraft({ ...emptyDraft })}>{t("+ Thêm task", "+ Add task")}</button>
-        <input aria-label="owner/repo" placeholder="owner/repo" value={repo} onChange={(e) => setRepo(e.target.value)} />
-        <button type="button" className="hagi-flow__btn" disabled={busy || !/^[^/\s]+\/[^/\s]+$/.test(repo.trim())} onClick={() => void importIssues()}>{t("Kéo issue mở", "Pull open issues")}</button>
+        <span className="hagi-backlog__repo">
+          <input aria-label="owner/repo" placeholder="owner/repo" value={repo} onChange={(e) => setRepo(e.target.value)} />
+          <button type="button" className="hagi-flow__btn" disabled={busy || !repoOk} onClick={() => void importIssues()}>{t("Kéo issue mở", "Pull open issues")}</button>
+        </span>
       </div>
       {error ? <p className="hagi-flow__error">{error}</p> : null}
       {notice ? <p className="hagi-flow__muted">{notice}</p> : null}
@@ -209,6 +255,7 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
         {LANES.map((lane) => (
           <section key={lane} className="hagi-backlog__col">
             <h4>{t(...LANE_LABEL[lane])} <span className="hagi-flow__muted">{byLane[lane].length}</span></h4>
+            {byLane[lane].length === 0 ? <p className="hagi-flow__muted">{t(...LANE_HINT[lane])}</p> : null}
             {byLane[lane].map((task) => card(task, lane))}
           </section>
         ))}

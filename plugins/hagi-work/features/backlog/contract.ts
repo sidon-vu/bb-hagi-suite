@@ -32,6 +32,8 @@ export const run = z.object({
   startedAt: z.number(),
   updatedAt: z.number(),
   finishedAt: z.number().nullable(),
+  /** Run của Flow chạy task này (null: agent tự nhận bằng backlog_next). */
+  flowRunId: z.string().nullable(),
 });
 export type Run = z.infer<typeof run>;
 

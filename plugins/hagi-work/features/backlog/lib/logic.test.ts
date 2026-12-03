@@ -1,6 +1,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { laneOf, pickModel, wordIn } from "./logic.ts";
+import { flowInput, flowRunPatch, issueBody, laneOf, pickModel, wordIn } from "./logic.ts";
+
+test("flowRunPatch: trạng thái Flow → trạng thái run; xong thành check, không tự done", () => {
+  assert.deepEqual(flowRunPatch({ status: "running", error: null, question: null }), { state: "running", note: null, summary: null, finished: false });
+  assert.equal(flowRunPatch({ status: "stopping", error: null, question: null }).state, "running");
+  const ask = flowRunPatch({ status: "waiting-human", error: null, question: "Duyệt?" });
+  assert.equal(ask.state, "needs_you");
+  assert.equal(ask.note, "Duyệt?");
+  const fail = flowRunPatch({ status: "failed", error: "boom", question: null });
+  assert.deepEqual([fail.state, fail.summary, fail.finished], ["failed", "boom", true]);
+  assert.equal(flowRunPatch({ status: "stopped", error: null, question: null }).state, "failed");
+  const ok = flowRunPatch({ status: "done", error: null, question: null });
+  assert.deepEqual([ok.state, ok.finished], ["check", true]);
+});
+
+test("flowInput + issueBody: ghép tiêu đề, Done when, ghi chú; cắt ở 8000 ký tự", () => {
+  assert.equal(flowInput({ id: 3, title: "A", doneWhen: null, notes: null }), "Task #3: A");
+  assert.equal(flowInput({ id: 3, title: "A", doneWhen: "B", notes: "C" }), "Task #3: A\n\nDone when: B\n\nNotes: C");
+  assert.equal(flowInput({ id: 1, title: "x".repeat(9000), doneWhen: null, notes: null }).length, 8000);
+  assert.equal(issueBody({ doneWhen: null, notes: null }), "");
+  assert.equal(issueBody({ doneWhen: "B", notes: "C" }), "**Done when:** B\n\nC");
+});
 
 test("laneOf: run chỉ có tiếng khi task đang doing; todo/waiting/done do người dùng đặt thì thắng", () => {
   assert.equal(laneOf("done", "running"), "done");

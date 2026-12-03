@@ -42,4 +42,13 @@ export const rpcContract = defineRpcContract({
     input: z.object({ repo: repoName }),
     output: rpcResult.extend({ added: z.number().int() }),
   },
+  // Flow chọn được cho nút Bắt đầu (rỗng khi công tắc flows tắt) và công tắc tạo issue (đọc từ cài đặt).
+  backlog_options: {
+    input: z.object({}),
+    output: z.object({ flows: z.array(z.object({ id: z.string(), name: z.string() })), issuesEnabled: z.boolean() }),
+  },
+  // Chạy task qua flow: tạo run Backlog, gọi startRun của Flow trên thread nguồn của task, chuyển task sang `doing`.
+  backlog_start: { input: z.object({ id: z.number().int(), graphId: z.string().min(1) }), output: rpcResult },
+  // Tạo issue GitHub từ task (ghi ra ngoài; công tắc backlogCreateIssues phải bật).
+  backlog_issue_create: { input: z.object({ id: z.number().int(), repo: repoName }), output: rpcResult },
 });

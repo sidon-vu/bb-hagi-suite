@@ -108,6 +108,14 @@ export function createTaskStore(db: Database) {
       return this.get(id);
     },
 
+    /** Gắn task với issue GitHub vừa tạo. Trả null nếu không có task hoặc issue này đã gắn với task khác. */
+    linkIssue(id: number, repo: string, issueNumber: number, url: string): Task | null {
+      const info = db
+        .prepare(`UPDATE backlog_tasks SET repo = ?, issue_number = ?, issue_url = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM backlog_tasks WHERE repo = ? AND issue_number = ?)`)
+        .run(repo, issueNumber, url, id, repo, issueNumber);
+      return info.changes > 0 ? this.get(id) : null;
+    },
+
     remove(id: number): boolean {
       return db.prepare(`DELETE FROM backlog_tasks WHERE id = ?`).run(id).changes > 0;
     },
