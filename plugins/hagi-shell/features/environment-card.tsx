@@ -27,6 +27,7 @@ const t = {
   notepadHint: { vi: "Ghi chú riêng cho thread này (lưu trong trình duyệt)", en: "Notes for this thread (saved in this browser)" } as Text,
   stop: { vi: "Dừng", en: "Stop" } as Text,
   noUsage: { vi: "Chưa đọc được usage", en: "Usage unavailable" } as Text,
+  unauth: { vi: "Máy này chưa đăng nhập tài khoản", en: "Machine not signed in" } as Text,
   noUsageApi: { vi: "Harness này chưa có API usage", en: "This harness has no usage API" } as Text,
   resets: { vi: "Reset", en: "Resets" } as Text,
 };
@@ -111,7 +112,7 @@ const usageContract = {
     input: z.object({}),
     output: z.object({
       resources: z.array(
-        z.object({ id: z.string(), scope: z.object({ kind: z.string(), hostId: z.string().optional() }).optional() }),
+        z.object({ id: z.string(), scope: z.object({ kind: z.string(), hostId: z.string().optional(), hostName: z.string().optional() }).optional() }),
       ),
     }),
   },
@@ -140,7 +141,8 @@ function UsageRows({ pluginId, hostId, lang }: { pluginId: string; hostId: strin
     input: {},
   });
   const resources = list.data?.resources ?? [];
-  const resourceId = (resources.find((r) => r.scope?.hostId === hostId) ?? resources[0])?.id;
+  const resource = resources.find((r) => r.scope?.hostId === hostId) ?? resources[0];
+  const resourceId = resource?.id;
   const one = experimental_useRpcQuery({
     pluginId,
     contract: usageContract,
@@ -151,6 +153,10 @@ function UsageRows({ pluginId, hostId, lang }: { pluginId: string; hostId: strin
   const usage = one.data?.usage;
   if (!usage) return <CardRow label={pick(lang, t.noUsage)} />;
   if (usage.status !== "ok" || !usage.windows?.length) {
+    const host = resource?.scope?.hostName;
+    if (usage.status === "unauthenticated") {
+      return <CardRow label={pick(lang, t.unauth)} title={host} trailing={host} />;
+    }
     return <CardRow label={pick(lang, t.noUsage)} trailing={usage.status} />;
   }
   return (
