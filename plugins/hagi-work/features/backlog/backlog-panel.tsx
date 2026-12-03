@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRealtime, useRpc, useSettings, type PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import { REALTIME, type Lane, type Run, type Task, type TaskStatus } from "./contract";
-import { laneOf, pickModel } from "./lib/logic";
+import { durationLabel, laneOf, pickModel, stampLabel } from "./lib/logic";
 import type { rpcContract } from "./rpc";
 import { REALTIME as FLOW_REALTIME } from "../flows/run-card";
 import { useT } from "../use-t";
@@ -112,6 +112,8 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
   const [graphId, setGraphId] = useState("");
   // Cột đang thu gọn (chỉ còn tiêu đề).
   const [folded, setFolded] = useState<Lane[]>([]);
+  // Thẻ đang chọn: thanh nút của thẻ này hiện (thẻ khác chỉ hiện khi rê chuột hoặc tab tới).
+  const [selected, setSelected] = useState<number | null>(null);
 
   const refetch = useCallback(() => {
     if (!on) return;
@@ -196,20 +198,43 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
     const canFlow = lane === "queue" && options.flows.length > 0 && task.sourceThreadId !== null;
     const canIssue = options.issuesEnabled && task.issueNumber === null;
     // Chưa có run thì hiện model sẽ được khuyên (tính tại chỗ, cùng luật với backlog_next).
-    const model = run && lane !== "queue" ? run.modelLabel : pickModel(task).modelLabel;
+    const shown = run && lane !== "queue" ? run : null;
+    const pick = shown ? null : pickModel(task);
+    const model = shown ? shown.modelLabel : pick!.modelLabel;
+    const effort = shown ? shown.reasoningLevel : pick!.reasoningLevel;
+    const isClaude = (shown ? shown.providerId : pick!.providerId).startsWith("claude");
     const detail = run && (lane === "me" || lane === "done") ? run.summary : null;
+    const crumb = [task.repo ?? "Backlog", task.sourceThreadId].filter(Boolean).join(" › ");
+    // Thời gian: có run thì thời lượng run (đang chạy tính đến giờ), rồi giờ đổi gần nhất của task.
+    const timing = [
+      run && lane !== "queue" ? durationLabel((run.finishedAt ?? Date.now()) - run.startedAt) : null,
+      task.updatedAt ? stampLabel(task.updatedAt) : null,
+    ].filter(Boolean).join(" · ");
+    const open = selected === task.id || armed === task.id || flowFor === task.id;
     return (
-      <article key={task.id} className="hagi-backlog__card">
+      <article
+        key={task.id}
+        className={`hagi-backlog__card${open ? " is-open" : ""}`}
+        tabIndex={0}
+        onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a, select, input")) setSelected((cur) => (cur === task.id ? null : task.id)); }}
+        onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); setSelected((cur) => (cur === task.id ? null : task.id)); } }}
+      >
+        <div className="hagi-flow__muted hagi-backlog__crumb">{crumb}</div>
         <div className="hagi-backlog__title">
-          {task.issueUrl ? <a href={task.issueUrl} target="_blank" rel="noreferrer">#{task.issueNumber}</a> : null} {task.title}
+          <LaneIcon lane={lane} />
+          <strong>{task.title}</strong>
         </div>
-        <div className="hagi-flow__muted">
-          {[task.priority, model, task.due, run?.threadId && lane !== "queue" && lane !== "done" ? run.threadId : null].filter(Boolean).join(" · ")}
+        <div className="hagi-backlog__chips">
+          <span className={`hagi-backlog__chip${isClaude ? " hagi-backlog__chip--claude" : ""}`}>{[model, effort].filter(Boolean).join(" · ")}</span>
+          {task.issueUrl ? <a className="hagi-backlog__chip hagi-backlog__chip--issue" href={task.issueUrl} target="_blank" rel="noreferrer">#{task.issueNumber}</a> : null}
+          {task.priority ? <span className={`hagi-backlog__chip hagi-backlog__chip--${task.priority}`}>{task.priority}</span> : null}
+          {task.due ? <span className="hagi-backlog__chip">{task.due}</span> : null}
+          {run?.threadId && lane !== "queue" && lane !== "done" ? <span className="hagi-backlog__chip">{run.threadId}</span> : null}
+          {task.tags.map((x) => <span key={x} className="hagi-backlog__chip">#{x}</span>)}
         </div>
-        {task.sourceThreadId ? <div className="hagi-flow__muted">{t("Phân tích ở thread", "Analysed in thread")} {task.sourceThreadId}</div> : null}
-        {task.tags.length ? <div className="hagi-flow__muted">{task.tags.map((x) => `#${x}`).join(" ")}</div> : null}
         {detail ? <div className="hagi-backlog__detail">{detail}</div> : null}
-        <div className="hagi-backlog__actions">
+        {timing ? <div className="hagi-flow__muted">{timing}</div> : null}
+        <div className="hagi-backlog__actions hagi-backlog__tray">
           {MOVES[lane].map((s) => (
             <button key={s} type="button" className="hagi-flow__btn" disabled={busy} onClick={() => act(async () => void (await rpc.call("backlog_task_save", { ...fieldsOf(task), id: task.id, status: s })))}>
               {lane === "done" && s === "todo" ? t("Mở lại", "Reopen") : t(...STATUS_LABEL[s])}

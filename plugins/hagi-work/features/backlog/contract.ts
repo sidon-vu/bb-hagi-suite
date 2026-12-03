@@ -51,6 +51,8 @@ export const task = z.object({
   issueNumber: z.number().nullable(),
   issueUrl: z.string().nullable(),
   sourceThreadId: z.string().nullable(),
+  /** Lần đổi gần nhất (ms). Task cũ có trước cột này nhận giờ lúc nâng cấp. */
+  updatedAt: z.number().nullable(),
 });
 export type Task = z.infer<typeof task>;
 

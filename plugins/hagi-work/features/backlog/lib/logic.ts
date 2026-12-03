@@ -160,3 +160,20 @@ export function wordIn(text: string, word: string): boolean {
   if (/^[a-z0-9]{1,4}$/.test(w)) return new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`).test(text);
   return text.includes(w);
 }
+
+/** Thời lượng gọn như ảnh tham chiếu: ~45s, ~16m, ~3h, ~2d. */
+export function durationLabel(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `~${s}s`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `~${m}m`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `~${h}h` : `~${Math.round(h / 24)}d`;
+}
+
+/** Ngày giờ theo múi giờ máy xem: MM-DD HH:mm. */
+export function stampLabel(ms: number): string {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}

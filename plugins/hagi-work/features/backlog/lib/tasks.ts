@@ -22,8 +22,14 @@ export const BACKLOG_TASK_MIGRATIONS = [
   `ALTER TABLE backlog_tasks ADD COLUMN source_thread_id TEXT`,
 ];
 
+/** Nối CUỐI chuỗi migration của plugin (sau BACKLOG_RUN_FLOW_MIGRATIONS): chèn giữa chuỗi sẽ lệch số của DB đã cài. */
+export const BACKLOG_TASK_TIME_MIGRATIONS = [
+  `ALTER TABLE backlog_tasks ADD COLUMN updated_at INTEGER`,
+  `UPDATE backlog_tasks SET updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000 WHERE updated_at IS NULL`,
+];
+
 /** Các cột người dùng sửa được. */
-export type TaskInput = Omit<Task, "id" | "repo" | "issueNumber" | "issueUrl" | "sourceThreadId">;
+export type TaskInput = Omit<Task, "id" | "repo" | "issueNumber" | "issueUrl" | "sourceThreadId" | "updatedAt">;
 
 /** Issue GitHub như đọc từ API (chỉ các trường dùng tới). */
 export interface IssueRef {
@@ -46,9 +52,10 @@ interface TaskRow {
   issue_number: number | null;
   issue_url: string | null;
   source_thread_id: string | null;
+  updated_at: number | null;
 }
 
-const COLUMNS = `id, title, done_when, notes, priority, tags, due, status, repo, issue_number, issue_url, source_thread_id`;
+const COLUMNS = `id, title, done_when, notes, priority, tags, due, status, repo, issue_number, issue_url, source_thread_id, updated_at`;
 
 const toTask = (r: TaskRow): Task => ({
   id: r.id,
@@ -63,6 +70,7 @@ const toTask = (r: TaskRow): Task => ({
   issueNumber: r.issue_number,
   issueUrl: r.issue_url,
   sourceThreadId: r.source_thread_id,
+  updatedAt: r.updated_at,
 });
 
 export function createTaskStore(db: Database) {
@@ -84,13 +92,13 @@ export function createTaskStore(db: Database) {
 
     create(input: TaskInput, sourceThreadId: string | null = null): Task {
       const info = db
-        .prepare(`INSERT INTO backlog_tasks (title, done_when, notes, priority, tags, due, status, source_thread_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(input.title, input.doneWhen, input.notes, input.priority, JSON.stringify(input.tags), input.due, input.status, sourceThreadId);
+        .prepare(`INSERT INTO backlog_tasks (title, done_when, notes, priority, tags, due, status, source_thread_id, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(input.title, input.doneWhen, input.notes, input.priority, JSON.stringify(input.tags), input.due, input.status, sourceThreadId, Date.now());
       return this.get(Number(info.lastInsertRowid))!;
     },
 
     update(id: number, input: TaskInput): Task | null {
-      db.prepare(`UPDATE backlog_tasks SET title = ?, done_when = ?, notes = ?, priority = ?, tags = ?, due = ?, status = ? WHERE id = ?`).run(
+      db.prepare(`UPDATE backlog_tasks SET title = ?, done_when = ?, notes = ?, priority = ?, tags = ?, due = ?, status = ?, updated_at = ? WHERE id = ?`).run(
         input.title,
         input.doneWhen,
         input.notes,
@@ -98,21 +106,22 @@ export function createTaskStore(db: Database) {
         JSON.stringify(input.tags),
         input.due,
         input.status,
+        Date.now(),
         id,
       );
       return this.get(id);
     },
 
     setStatus(id: number, status: TaskStatus): Task | null {
-      db.prepare(`UPDATE backlog_tasks SET status = ? WHERE id = ?`).run(status, id);
+      db.prepare(`UPDATE backlog_tasks SET status = ?, updated_at = ? WHERE id = ?`).run(status, Date.now(), id);
       return this.get(id);
     },
 
     /** Gắn task với issue GitHub vừa tạo. Trả null nếu không có task hoặc issue này đã gắn với task khác. */
     linkIssue(id: number, repo: string, issueNumber: number, url: string): Task | null {
       const info = db
-        .prepare(`UPDATE backlog_tasks SET repo = ?, issue_number = ?, issue_url = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM backlog_tasks WHERE repo = ? AND issue_number = ?)`)
-        .run(repo, issueNumber, url, id, repo, issueNumber);
+        .prepare(`UPDATE backlog_tasks SET repo = ?, issue_number = ?, issue_url = ?, updated_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM backlog_tasks WHERE repo = ? AND issue_number = ?)`)
+        .run(repo, issueNumber, url, Date.now(), id, repo, issueNumber);
       return info.changes > 0 ? this.get(id) : null;
     },
 
@@ -124,10 +133,10 @@ export function createTaskStore(db: Database) {
     importIssue(repo: string, issue: IssueRef): boolean {
       const info = db
         .prepare(
-          `INSERT INTO backlog_tasks (title, notes, tags, status, repo, issue_number, issue_url)
-           VALUES (?, ?, '[]', 'todo', ?, ?, ?) ON CONFLICT (repo, issue_number) DO NOTHING`,
+          `INSERT INTO backlog_tasks (title, notes, tags, status, repo, issue_number, issue_url, updated_at)
+           VALUES (?, ?, '[]', 'todo', ?, ?, ?, ?) ON CONFLICT (repo, issue_number) DO NOTHING`,
         )
-        .run(issue.title, issue.body.trim() || null, repo, issue.number, issue.url);
+        .run(issue.title, issue.body.trim() || null, repo, issue.number, issue.url, Date.now());
       return info.changes > 0;
     },
   };

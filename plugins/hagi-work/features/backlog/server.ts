@@ -11,7 +11,7 @@ import { buildPrompt } from "./lib/prompt";
 import { createIssue, GithubError, listOpenIssues } from "./lib/github";
 import { LEGACY_TASK_MIGRATIONS } from "./lib/legacy-migrations";
 import { BACKLOG_RUN_FLOW_MIGRATIONS, createRunStore, MIGRATIONS } from "./lib/runs";
-import { BACKLOG_TASK_MIGRATIONS, createTaskStore } from "./lib/tasks";
+import { BACKLOG_TASK_MIGRATIONS, BACKLOG_TASK_TIME_MIGRATIONS, createTaskStore } from "./lib/tasks";
 import { tokenFor } from "./lib/tokens";
 import { rpcContract } from "./rpc";
 import { tokensOf, type GithubConfig } from "./settings";
@@ -20,7 +20,7 @@ import { tokensOf, type GithubConfig } from "./settings";
 export function registerBacklog(bb: BbPluginApi, lang: () => Lang, config: () => Promise<GithubConfig>, flows: FlowBridge | null) {
   // Một DB dùng chung cho cả plugin, migration đánh số theo vị trí: Backlog nối sau Việc (đã gỡ, giữ câu SQL), Việc nối sau Flow.
   const db = bb.storage.database();
-  bb.storage.migrate(db, [...FLOW_MIGRATIONS, ...LEGACY_TASK_MIGRATIONS, ...MIGRATIONS, ...BACKLOG_TASK_MIGRATIONS, ...BACKLOG_RUN_FLOW_MIGRATIONS]);
+  bb.storage.migrate(db, [...FLOW_MIGRATIONS, ...LEGACY_TASK_MIGRATIONS, ...MIGRATIONS, ...BACKLOG_TASK_MIGRATIONS, ...BACKLOG_RUN_FLOW_MIGRATIONS, ...BACKLOG_TASK_TIME_MIGRATIONS]);
   const runs = createRunStore(db);
   const tasks = createTaskStore(db);
 

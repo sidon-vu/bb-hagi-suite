@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flowInput, flowRunPatch, issueBody, laneOf, pickModel, wordIn } from "./logic.ts";
+import { durationLabel, flowInput, flowRunPatch, issueBody, laneOf, pickModel, stampLabel, wordIn } from "./logic.ts";
 
 test("flowRunPatch: trạng thái Flow → trạng thái run; xong thành check, không tự done", () => {
   assert.deepEqual(flowRunPatch({ status: "running", error: null, question: null }), { state: "running", note: null, summary: null, finished: false });
@@ -66,4 +66,13 @@ test("pickModel: priority cao → Opus xhigh; từ khóa code → Opus; còn l�
 test("pickModel: rules rỗng hoặc thiếu luật mặc định vẫn trả về một lựa chọn", () => {
   const choice = pickModel({ title: "x", doneWhen: null, notes: null, priority: null, tags: [] }, []);
   assert.equal(choice.key, "default");
+});
+
+test("durationLabel và stampLabel", () => {
+  assert.equal(durationLabel(45_000), "~45s");
+  assert.equal(durationLabel(16 * 60_000), "~16m");
+  assert.equal(durationLabel(3 * 3_600_000), "~3h");
+  assert.equal(durationLabel(50 * 3_600_000), "~2d");
+  assert.equal(durationLabel(-5), "~0s");
+  assert.equal(stampLabel(new Date(2026, 10, 29, 21, 5).getTime()), "11-29 21:05");
 });

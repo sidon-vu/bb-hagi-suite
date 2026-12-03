@@ -23,7 +23,21 @@
 .hagi-backlog__empty .hagi-backlog__lane-icon { opacity: 0.8; }
 .hagi-backlog__card { display: flex; flex-direction: column; gap: 6px; background: var(--hb-card); border: 1px solid transparent; border-radius: 8px; padding: 10px; font-size: 13px; }
 .hagi-backlog__card:hover { border-color: var(--border, #8884); }
-.hagi-backlog__title { line-height: 1.35; overflow-wrap: anywhere; }
+.hagi-backlog__crumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hagi-backlog__title { display: flex; gap: 6px; align-items: flex-start; line-height: 1.35; overflow-wrap: anywhere; }
+.hagi-backlog__title .hagi-backlog__lane-icon { margin-top: 2px; }
+.hagi-backlog__title strong { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.hagi-backlog__chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.hagi-backlog__chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 8px; border-radius: 999px; font-size: 11px; line-height: 18px; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, transparent); text-decoration: none; }
+.hagi-backlog__chip--claude { color: var(--hagi-hue-orange, #ea580c); background: color-mix(in srgb, var(--hagi-hue-orange, #ea580c) var(--hagi-tint-soft, 20%), transparent); }
+.hagi-backlog__chip--issue { color: var(--hagi-tone-info, #3b82f6); background: color-mix(in srgb, var(--hagi-tone-info, #3b82f6) var(--hagi-tint-soft, 20%), transparent); }
+.hagi-backlog__chip--high { color: var(--hagi-tone-danger, #f43f5e); background: color-mix(in srgb, var(--hagi-tone-danger, #f43f5e) var(--hagi-tint-soft, 20%), transparent); }
+.hagi-backlog__chip--medium { color: var(--hagi-tone-warning, #d97706); background: color-mix(in srgb, var(--hagi-tone-warning, #d97706) var(--hagi-tint-soft, 20%), transparent); }
 .hagi-backlog__detail { font-size: 12px; overflow-wrap: anywhere; }
 .hagi-backlog__actions { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Thanh nút: vẫn nằm trong DOM (tab tới được, :focus-within mở ra) nhưng chỉ hiện khi rê chuột, chọn thẻ hoặc đang xoá/chọn flow. */
+.hagi-backlog__tray { max-height: 0; opacity: 0; overflow: hidden; }
+.hagi-backlog__card:hover .hagi-backlog__tray, .hagi-backlog__card:focus-within .hagi-backlog__tray, .hagi-backlog__card.is-open .hagi-backlog__tray { max-height: 200px; opacity: 1; overflow: visible; }
+.hagi-backlog__card { cursor: default; outline-offset: 1px; }
+.hagi-backlog__card.is-open { border-color: var(--border, #8884); }
 .hagi-backlog__actions .hagi-flow__btn { font-size: 12px; }

@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import type { Database } from "better-sqlite3";
-import { BACKLOG_TASK_MIGRATIONS, createTaskStore } from "./tasks.ts";
+import { BACKLOG_TASK_MIGRATIONS, BACKLOG_TASK_TIME_MIGRATIONS, createTaskStore } from "./tasks.ts";
 
 // node:sqlite có sẵn trên Node 22, nên test không cần cài better-sqlite3.
 function openStore() {
   const db = new DatabaseSync(":memory:");
-  for (const sql of BACKLOG_TASK_MIGRATIONS) db.exec(sql);
+  for (const sql of [...BACKLOG_TASK_MIGRATIONS, ...BACKLOG_TASK_TIME_MIGRATIONS]) db.exec(sql);
   return createTaskStore(db as unknown as Database);
 }
 
@@ -95,4 +95,19 @@ test("linkIssue: gắn issue vào task; trùng (repo, số) với task khác th�
   assert.equal(linked?.repo, "o/r");
   assert.equal(store.linkIssue(b.id, "o/r", 7, "https://github.com/o/r/issues/7"), null);
   assert.equal(store.get(b.id)?.issueNumber, null);
+});
+
+test("updatedAt: có giá trị khi tạo, đổi khi sửa hoặc đổi trạng thái; task có trước cột được điền giờ nâng cấp", () => {
+  const store = openStore();
+  const made = store.create(input);
+  assert.equal(typeof made.updatedAt, "number");
+  const before = made.updatedAt!;
+  assert.ok(store.setStatus(made.id, "done")!.updatedAt! >= before);
+
+  // DB cũ: tạo bảng bằng migration cũ, thêm task, rồi chạy migration thời gian.
+  const old = new DatabaseSync(":memory:");
+  for (const sql of BACKLOG_TASK_MIGRATIONS) old.exec(sql);
+  old.exec(`INSERT INTO backlog_tasks (title) VALUES ('cũ')`);
+  for (const sql of BACKLOG_TASK_TIME_MIGRATIONS) old.exec(sql);
+  assert.ok(createTaskStore(old as unknown as Database).list()[0]!.updatedAt! > 0);
 });
