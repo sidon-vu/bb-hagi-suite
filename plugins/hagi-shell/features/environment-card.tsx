@@ -1,5 +1,4 @@
 import {
-  defineRpcContract,
   experimental_InfoSection as InfoSection,
   experimental_ThreadContextCardRow as CardRow,
   experimental_useRpcQuery,
@@ -99,7 +98,8 @@ export function TerminalsSection({ threadId }: ExperimentalThreadContextCardProp
 }
 
 // Phần của hợp đồng RPC `provider-claude-code` (xem bb plugin rpc inspect provider-claude-code).
-const usageContract = defineRpcContract({
+// Hợp đồng viết tay (không dùng defineRpcContract: bản cài từ git không có SDK để build phía app).
+const usageContract = {
   "provider-usage.v1.listResources": {
     input: z.object({}),
     output: z.object({ resources: z.array(z.object({ id: z.string() })) }),
@@ -117,7 +117,7 @@ const usageContract = defineRpcContract({
       }),
     }),
   },
-});
+};
 
 // shortcut: chỉ lấy tài khoản đầu tiên của provider; nhiều tài khoản thì cần chọn/hiện từng cái.
 export function UsageSection(_props: ExperimentalThreadContextCardProps) {
