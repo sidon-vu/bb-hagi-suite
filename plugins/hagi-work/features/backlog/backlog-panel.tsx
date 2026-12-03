@@ -1,55 +1,61 @@
-// Trang Backlog ở thanh trái: 5 cột (Queue / Đang làm / Cần bạn / Chờ người khác / Xong).
-// Cột do `laneOf` quyết định; không kéo thả. Mỗi thẻ có nút đổi trạng thái, Sửa, Xoá.
-import { useCallback, useEffect, useMemo, useState } from "react";
+// Trang Backlog ở thanh trái: 6 cột như ảnh tham chiếu (Queue / Waiting / Running / Review / Done / Archived).
+// Cột do `laneOf` quyết định; không kéo thả. Mỗi thẻ có nút đổi trạng thái, Sửa, Xoá. Thêm/Sửa mở popup.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRealtime, useRpc, useSettings, type PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import { REALTIME, type Lane, type Run, type Task, type TaskStatus } from "./contract";
-import { durationLabel, laneOf, pickModel, stampLabel } from "./lib/logic";
+import { durationLabel, laneOf, stampLabel } from "./lib/logic";
 import type { rpcContract } from "./rpc";
 import { REALTIME as FLOW_REALTIME } from "../flows/run-card";
 import { useT } from "../use-t";
 
 export const BACKLOG_PANEL_PATH = "backlog";
 
-const LANES: Lane[] = ["queue", "work", "me", "others", "done"];
-const LANE_LABEL: Record<Lane, [string, string]> = {
-  queue: ["Queue", "Queue"],
-  work: ["Đang làm", "In progress"],
-  me: ["Cần bạn", "Needs you"],
-  others: ["Chờ người khác", "Waiting on others"],
-  done: ["Xong", "Done"],
+const LANES: Lane[] = ["queue", "waiting", "running", "review", "done", "archived"];
+// Tên cột giữ tiếng Anh như ảnh tham chiếu; phần giải thích (LANE_HINT) có tiếng Việt.
+const LANE_LABEL: Record<Lane, string> = {
+  queue: "Queue",
+  waiting: "Waiting",
+  running: "Running",
+  review: "Review",
+  done: "Done",
+  archived: "Archived",
 };
 const STATUS_LABEL: Record<TaskStatus, [string, string]> = {
   todo: ["Về Queue", "Back to Queue"],
   doing: ["Bắt đầu", "Start"],
-  waiting: ["Chờ người khác", "Waiting on others"],
+  waiting: ["Đặt là đang chờ", "Mark as waiting"],
   done: ["Xong", "Done"],
+  archived: ["Lưu trữ", "Archive"],
 };
-/** Nút đổi trạng thái theo cột (todo ở cột Done là "Mở lại"). */
+/** Nút đổi trạng thái theo cột (todo ở cột Done là "Mở lại", done ở cột Archived là "Khôi phục"). */
 const MOVES: Record<Lane, TaskStatus[]> = {
   queue: ["doing", "waiting", "done"],
-  work: ["todo", "waiting"],
-  me: ["done", "todo"],
-  others: ["todo", "done"],
-  done: ["todo"],
+  waiting: ["done", "todo"],
+  running: ["todo", "waiting"],
+  review: ["done", "todo"],
+  done: ["archived", "todo"],
+  archived: ["done"],
 };
 const REPO_KEY = "hagi-backlog-repo";
 const REPO_RE = /^[^/\s]+\/[^/\s]+$/;
 /** Gợi ý khi cột trống, để người mới biết cột này dùng làm gì. */
 const LANE_HINT: Record<Lane, [string, string]> = {
-  queue: ["Task đã chốt, chưa làm. Agent thêm bằng backlog_add sau khi bạn chốt phân tích.", "Locked-in tasks not started yet. Agents add them with backlog_add after you confirm the analysis."],
-  work: ["Task đang chạy (bằng agent hoặc Flow).", "Tasks being worked on (by an agent or a Flow)."],
-  me: ["Việc cần bạn trả lời hoặc kiểm tra.", "Things that need your answer or check."],
-  others: ["Đang chờ người hoặc việc khác.", "Waiting on someone or something else."],
-  done: ["Task đã xong.", "Finished tasks."],
+  queue: ["Task đã chốt, chưa chạy. Agent thêm bằng backlog_add sau khi bạn chốt phân tích, hoặc bạn tự thêm.", "Locked-in tasks not started yet. Agents add them with backlog_add after you confirm the analysis, or you add them yourself."],
+  waiting: ["Task đang chờ bạn trả lời, cấp quyền, hoặc chờ người ngoài.", "Tasks waiting for your answer or permission, or for someone outside."],
+  running: ["Task đang chạy (bằng agent hoặc Flow).", "Tasks being worked on (by an agent or a Flow)."],
+  review: ["Task làm xong hoặc lỗi, chờ bạn xem.", "Finished or failed tasks wait here until you look."],
+  done: ["Task bạn đã xem và đánh dấu xong.", "Tasks you reviewed and marked done."],
+  archived: ["Task đã cất đi cho gọn, không bị xoá.", "Tasks put away to keep the board tidy; nothing is deleted."],
 };
 
-/** Tiêu đề + một câu cho cột trống (giống ảnh tham chiếu: icon, tiêu đề đậm, câu mờ). */
+/** Tiêu đề cho cột trống (giống ảnh tham chiếu: icon, tiêu đề đậm, câu mờ). */
 const LANE_EMPTY: Record<Lane, [string, string]> = {
   queue: ["Queue trống", "Queue is empty"],
-  work: ["Chưa có task đang làm", "Nothing in progress"],
-  me: ["Không có gì cần bạn", "Nothing needs you"],
-  others: ["Không chờ ai", "Not waiting on anyone"],
+  waiting: ["Không có gì đang chờ", "Nothing is waiting"],
+  running: ["Chưa có task đang chạy", "No tasks running"],
+  review: ["Chưa có gì để xem", "Nothing to review"],
   done: ["Chưa có task xong", "Nothing done yet"],
+  archived: ["Chưa lưu trữ task nào", "Nothing archived"],
 };
 
 /** Icon cột: nét theo currentColor, màu do CSS (`hagi-backlog__lane-icon--<lane>`) quyết định. */
@@ -59,10 +65,11 @@ function LaneIcon({ lane, size = 14 }: { lane: Lane; size?: number }) {
     <span className={`hagi-backlog__lane-icon hagi-backlog__lane-icon--${lane}`}>
       <svg {...common}>
         {lane === "queue" ? <circle cx="8" cy="8" r="6" strokeDasharray="2.5 2.5" /> : null}
-        {lane === "work" ? <><circle cx="8" cy="8" r="6" /><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none" /></> : null}
-        {lane === "me" ? <circle cx="8" cy="8" r="6" /> : null}
-        {lane === "others" ? <><circle cx="8" cy="8" r="6" /><path d="M8 4.8V8l2 1.4" /></> : null}
+        {lane === "waiting" ? <circle cx="8" cy="8" r="6" /> : null}
+        {lane === "running" ? <><circle cx="8" cy="8" r="6" /><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none" /></> : null}
+        {lane === "review" ? <circle cx="8" cy="8" r="3" fill="currentColor" stroke="none" /> : null}
         {lane === "done" ? <><circle cx="8" cy="8" r="6" /><path d="m5.4 8.2 1.8 1.8 3.4-3.6" /></> : null}
+        {lane === "archived" ? <><rect x="2.5" y="3" width="11" height="3" rx="1" /><path d="M3.5 6v6a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V6M6.5 9h3" /></> : null}
       </svg>
     </span>
   );
@@ -71,7 +78,7 @@ function LaneIcon({ lane, size = 14 }: { lane: Lane; size?: number }) {
 interface Draft {
   id: number | null;
   title: string;
-  doneWhen: string;
+  /** Nội dung chi tiết (cột notes). Task cũ có "Xong khi" thì được nối vào cuối khi mở popup. */
   notes: string;
   priority: "" | "high" | "medium" | "low";
   tags: string;
@@ -79,12 +86,11 @@ interface Draft {
   status: TaskStatus;
 }
 
-const emptyDraft: Draft = { id: null, title: "", doneWhen: "", notes: "", priority: "", tags: "", due: "", status: "todo" };
+const emptyDraft: Draft = { id: null, title: "", notes: "", priority: "", tags: "", due: "", status: "todo" };
 const toDraft = (t: Task): Draft => ({
   id: t.id,
   title: t.title,
-  doneWhen: t.doneWhen ?? "",
-  notes: t.notes ?? "",
+  notes: [t.notes?.trim(), t.doneWhen?.trim() ? `Xong khi: ${t.doneWhen.trim()}` : null].filter(Boolean).join("\n\n"),
   priority: t.priority ?? "",
   tags: t.tags.join(", "),
   due: t.due ?? "",
@@ -150,11 +156,24 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
   };
 
   const byLane = useMemo(() => {
-    const out: Record<Lane, Task[]> = { queue: [], work: [], me: [], others: [], done: [] };
+    const out: Record<Lane, Task[]> = { queue: [], waiting: [], running: [], review: [], done: [], archived: [] };
     for (const task of tasks ?? []) out[laneOf(task.status, runs[task.id]?.state ?? null)].push(task);
     out.done.reverse();
+    out.archived.reverse();
     return out;
   }, [tasks, runs]);
+
+  // Popup Thêm/Sửa: <dialog> của trình duyệt (nền mờ, Esc đóng, Tab không ra ngoài). Bấm ra ngoài KHÔNG đóng để khỏi mất chữ đang gõ.
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogOpen = draft !== null;
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return;
+    if (dialogOpen && !d.open) {
+      d.showModal();
+      d.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    } else if (!dialogOpen && d.open) d.close();
+  }, [dialogOpen]);
 
   if (!on) return <div className="hagi-backlog"><p className="hagi-flow__muted">{t("Backlog đang tắt. Bật ở cài đặt hagi-work, rồi chạy `bb plugin reload hagi-work`.", "Backlog is off. Switch it on in the hagi-work settings, then run `bb plugin reload hagi-work`.")}</p></div>;
   if (!tasks) return <div className="hagi-backlog"><p className="hagi-flow__muted">{error ?? t("Đang tải…", "Loading…")}</p></div>;
@@ -166,7 +185,7 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
         id: draft.id,
         status: draft.status,
         title: draft.title.trim(),
-        doneWhen: orNull(draft.doneWhen),
+        doneWhen: null,
         notes: orNull(draft.notes),
         priority: draft.priority === "" ? null : draft.priority,
         due: orNull(draft.due),
@@ -197,13 +216,10 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
     const run = runs[task.id];
     const canFlow = lane === "queue" && options.flows.length > 0 && task.sourceThreadId !== null;
     const canIssue = options.issuesEnabled && task.issueNumber === null;
-    // Chưa có run thì hiện model sẽ được khuyên (tính tại chỗ, cùng luật với backlog_next).
+    // Chip model chỉ hiện khi task đã có run (model thật); Queue không gợi ý model vì Flow tự chọn.
     const shown = run && lane !== "queue" ? run : null;
-    const pick = shown ? null : pickModel(task);
-    const model = shown ? shown.modelLabel : pick!.modelLabel;
-    const effort = shown ? shown.reasoningLevel : pick!.reasoningLevel;
-    const isClaude = (shown ? shown.providerId : pick!.providerId).startsWith("claude");
-    const detail = run && (lane === "me" || lane === "done") ? run.summary : null;
+    const isClaude = shown?.providerId.startsWith("claude") === true;
+    const detail = run && (lane === "waiting" || lane === "review" || lane === "done") ? run.summary : null;
     const crumb = [task.repo ?? "Backlog", task.sourceThreadId].filter(Boolean).join(" › ");
     // Thời gian: có run thì thời lượng run (đang chạy tính đến giờ), rồi giờ đổi gần nhất của task.
     const timing = [
@@ -225,11 +241,11 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
           <strong>{task.title}</strong>
         </div>
         <div className="hagi-backlog__chips">
-          <span className={`hagi-backlog__chip${isClaude ? " hagi-backlog__chip--claude" : ""}`}>{[model, effort].filter(Boolean).join(" · ")}</span>
+          {shown ? <span className={`hagi-backlog__chip${isClaude ? " hagi-backlog__chip--claude" : ""}`}>{[shown.modelLabel, shown.reasoningLevel].filter(Boolean).join(" · ")}</span> : null}
           {task.issueUrl ? <a className="hagi-backlog__chip hagi-backlog__chip--issue" href={task.issueUrl} target="_blank" rel="noreferrer">#{task.issueNumber}</a> : null}
           {task.priority ? <span className={`hagi-backlog__chip hagi-backlog__chip--${task.priority}`}>{task.priority}</span> : null}
           {task.due ? <span className="hagi-backlog__chip">{task.due}</span> : null}
-          {run?.threadId && lane !== "queue" && lane !== "done" ? <span className="hagi-backlog__chip">{run.threadId}</span> : null}
+          {run?.threadId && (lane === "waiting" || lane === "running" || lane === "review") ? <span className="hagi-backlog__chip">{run.threadId}</span> : null}
           {task.tags.map((x) => <span key={x} className="hagi-backlog__chip">#{x}</span>)}
         </div>
         {detail ? <div className="hagi-backlog__detail">{detail}</div> : null}
@@ -237,7 +253,7 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
         <div className="hagi-backlog__actions hagi-backlog__tray">
           {MOVES[lane].map((s) => (
             <button key={s} type="button" className="hagi-flow__btn" disabled={busy} onClick={() => act(async () => void (await rpc.call("backlog_task_save", { ...fieldsOf(task), id: task.id, status: s })))}>
-              {lane === "done" && s === "todo" ? t("Mở lại", "Reopen") : t(...STATUS_LABEL[s])}
+              {lane === "done" && s === "todo" ? t("Mở lại", "Reopen") : lane === "archived" && s === "done" ? t("Khôi phục", "Restore") : t(...STATUS_LABEL[s])}
             </button>
           ))}
           {canFlow ? (
@@ -270,27 +286,51 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
   };
 
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
-  const form = draft ? (
-    <form className="hagi-backlog__form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <input autoFocus aria-label={t("Tiêu đề", "Title")} placeholder={t("Tiêu đề", "Title")} value={draft.title} onChange={(e) => set({ title: e.target.value })} />
-      <textarea aria-label="Done when" placeholder={t("Xong khi… (agent dựa vào đây để biết mình đã xong chưa)", "Done when… (the agent uses this to know it is finished)")} rows={2} value={draft.doneWhen} onChange={(e) => set({ doneWhen: e.target.value })} />
-      <textarea aria-label={t("Ghi chú", "Notes")} placeholder={t("Ghi chú", "Notes")} rows={2} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
-      <div className="hagi-backlog__row">
-        <select aria-label="Priority" value={draft.priority} onChange={(e) => set({ priority: e.target.value as Draft["priority"] })}>
-          <option value="">{t("Ưu tiên: không", "Priority: none")}</option>
-          <option value="high">high</option>
-          <option value="medium">medium</option>
-          <option value="low">low</option>
-        </select>
-        <input aria-label="Tags" placeholder={t("Tag, cách nhau dấu phẩy", "Tags, comma separated")} value={draft.tags} onChange={(e) => set({ tags: e.target.value })} />
-        <input type="date" aria-label={t("Hạn", "Due")} value={draft.due} onChange={(e) => set({ due: e.target.value })} />
-      </div>
-      <div className="hagi-backlog__row">
-        <button type="submit" className="hagi-flow__btn hagi-flow__btn--primary" disabled={busy}>{t("Lưu", "Save")}</button>
-        <button type="button" className="hagi-flow__btn" disabled={busy} onClick={() => setDraft(null)}>{t("Huỷ", "Cancel")}</button>
-      </div>
-    </form>
-  ) : null;
+  const onTextKey = (e: React.KeyboardEvent) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void save(); } };
+  const dialog = (
+    <dialog ref={dialogRef} className="hagi-backlog__dialog" aria-label={draft?.id == null ? t("Thêm task", "Add task") : t("Sửa task", "Edit task")} onCancel={(e) => { e.preventDefault(); setDraft(null); }}>
+      {draft ? (
+        <form className="hagi-backlog__form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <div className="hagi-backlog__dhead">
+            <h3>{draft.id === null ? t("Thêm task", "Add task") : t(`Sửa task #${draft.id}`, `Edit task #${draft.id}`)}</h3>
+            <button type="button" className="hagi-backlog__fold" aria-label={t("Đóng", "Close")} onClick={() => setDraft(null)}>×</button>
+          </div>
+          <label className="hagi-backlog__field">
+            <span>{t("Tiêu đề", "Title")}</span>
+            <input data-autofocus maxLength={200} placeholder={t("Một dòng ngắn", "One short line")} value={draft.title} onChange={(e) => set({ title: e.target.value })} />
+          </label>
+          <label className="hagi-backlog__field">
+            <span>{t("Nội dung", "Content")} <small>{t("— agent lead dựa vào đây để viết spec và brief", "— the lead agent writes the spec and briefs from this")}</small></span>
+            <textarea rows={9} placeholder={t("Bối cảnh, mục tiêu, yêu cầu, ràng buộc, và khi nào coi là xong…", "Background, goal, requirements, constraints, and when it counts as done…")} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} onKeyDown={onTextKey} />
+          </label>
+          <div className="hagi-backlog__row">
+            <label className="hagi-backlog__field">
+              <span>{t("Ưu tiên", "Priority")}</span>
+              <select value={draft.priority} onChange={(e) => set({ priority: e.target.value as Draft["priority"] })}>
+                <option value="">{t("Không", "None")}</option>
+                <option value="high">high</option>
+                <option value="medium">medium</option>
+                <option value="low">low</option>
+              </select>
+            </label>
+            <label className="hagi-backlog__field">
+              <span>{t("Hạn", "Due")}</span>
+              <input type="date" value={draft.due} onChange={(e) => set({ due: e.target.value })} />
+            </label>
+          </div>
+          <label className="hagi-backlog__field">
+            <span>Tag <small>{t("— cách nhau dấu phẩy", "— comma separated")}</small></span>
+            <input placeholder="santaikhoan, telegram" value={draft.tags} onChange={(e) => set({ tags: e.target.value })} />
+          </label>
+          {error ? <p className="hagi-flow__error">{error}</p> : null}
+          <div className="hagi-backlog__dfoot">
+            <button type="button" className="hagi-flow__btn" disabled={busy} onClick={() => setDraft(null)}>{t("Huỷ", "Cancel")}</button>
+            <button type="submit" className="hagi-flow__btn hagi-flow__btn--primary" disabled={busy}>{t("Lưu", "Save")}</button>
+          </div>
+        </form>
+      ) : null}
+    </dialog>
+  );
 
   return (
     <div className="hagi-backlog">
@@ -301,9 +341,9 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
           <button type="button" className="hagi-flow__btn" disabled={busy || !repoOk} onClick={() => void importIssues()}>{t("Kéo issue mở", "Pull open issues")}</button>
         </span>
       </div>
-      {error ? <p className="hagi-flow__error">{error}</p> : null}
+      {error && !draft ? <p className="hagi-flow__error">{error}</p> : null}
       {notice ? <p className="hagi-flow__muted">{notice}</p> : null}
-      {form}
+      {dialog}
       <div className="hagi-backlog__board">
         {LANES.map((lane) => {
           const isFolded = folded.includes(lane);
@@ -311,7 +351,7 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
             <section key={lane} className={`hagi-backlog__col${isFolded ? " hagi-backlog__col--folded" : ""}`}>
               <h4 className="hagi-backlog__lane-head">
                 <LaneIcon lane={lane} />
-                <span className="hagi-backlog__lane-name">{t(...LANE_LABEL[lane])}</span>
+                <span className="hagi-backlog__lane-name">{LANE_LABEL[lane]}</span>
                 <span className="hagi-flow__muted">{byLane[lane].length}</span>
                 <button
                   type="button"

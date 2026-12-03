@@ -23,18 +23,21 @@ test("flowInput + issueBody: ghép tiêu đề, Done when, ghi chú; cắt ở 8
   assert.equal(issueBody({ doneWhen: "B", notes: "C" }), "**Done when:** B\n\nC");
 });
 
-test("laneOf: run chỉ có tiếng khi task đang doing; todo/waiting/done do người dùng đặt thì thắng", () => {
+test("laneOf: run chỉ có tiếng khi task đang doing; todo/waiting/done/archived do người dùng đặt thì thắng", () => {
   assert.equal(laneOf("done", "running"), "done");
-  assert.equal(laneOf("doing", "needs_you"), "me");
-  assert.equal(laneOf("doing", "failed"), "me");
-  assert.equal(laneOf("doing", "running"), "work");
-  assert.equal(laneOf("doing", "waiting"), "others");
-  assert.equal(laneOf("doing", null), "work");
-  // Gỡ task khỏi "Cần bạn" bằng nút: run cũ còn needs_you/failed cũng không kéo nó lại.
+  assert.equal(laneOf("archived", "running"), "archived");
+  assert.equal(laneOf("doing", "needs_you"), "waiting");
+  assert.equal(laneOf("doing", "waiting"), "waiting");
+  assert.equal(laneOf("doing", "failed"), "review");
+  assert.equal(laneOf("doing", "check"), "review");
+  assert.equal(laneOf("doing", "running"), "running");
+  assert.equal(laneOf("doing", "asking_agent"), "running");
+  assert.equal(laneOf("doing", null), "running");
+  // Gỡ task khỏi Waiting/Review bằng nút: run cũ còn needs_you/failed cũng không kéo nó lại.
   assert.equal(laneOf("todo", "needs_you"), "queue");
   assert.equal(laneOf("todo", "failed"), "queue");
-  assert.equal(laneOf("waiting", "needs_you"), "others");
-  assert.equal(laneOf("waiting", null), "others");
+  assert.equal(laneOf("waiting", "needs_you"), "waiting");
+  assert.equal(laneOf("waiting", null), "waiting");
   assert.equal(laneOf("todo", null), "queue");
 });
 

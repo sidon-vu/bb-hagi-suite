@@ -118,7 +118,7 @@ export function registerBacklog(bb: BbPluginApi, lang: () => Lang, config: () =>
   bb.agents.registerTool({
     name: "backlog_add",
     description:
-      "Add a task to the Backlog Queue. Call it only after the user has confirmed the analysis (for example says to lock it in, or 'chốt'); never add a task on your own. The task remembers this thread as its source. Give a short title and a 'Done when' the user agreed on. The task stays in Queue until the user starts it.",
+      "Add a task to the Backlog Queue. Call it only after the user has confirmed the analysis (for example says to lock it in, or 'chốt'); never add a task on your own. The task remembers this thread as its source. Give a short title and put the full agreed content in notes: background, goal, requirements and constraints, what was decided and rejected, and how to tell the task is finished. A lead agent in a Flow will later read only this task to write a spec and briefs for other agents, and it has not seen this thread, so make the notes self-contained. Write them in the user's language. doneWhen is optional (one line); the details belong in notes. The task stays in Queue until the user starts it.",
     parameters: z.object({
       title: z.string().min(1).max(200),
       doneWhen: z.string().max(2000).optional(),

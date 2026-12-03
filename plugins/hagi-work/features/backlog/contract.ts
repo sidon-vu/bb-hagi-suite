@@ -5,15 +5,15 @@ import { z } from "zod";
 export const REALTIME = "hagi-backlog";
 
 /** Trạng thái của task trong backlog (do người dùng đặt). */
-export const TASK_STATUSES = ["todo", "doing", "waiting", "done"] as const;
+export const TASK_STATUSES = ["todo", "doing", "waiting", "done", "archived"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 /** Trạng thái của run (do agent đặt qua tool). */
 export const RUN_STATES = ["running", "asking_agent", "waiting", "needs_you", "check", "review", "failed", "done"] as const;
 export type RunState = (typeof RUN_STATES)[number];
 
-/** Cột trên bảng: Queue, In progress, Needs you, Waiting on others, Done. */
-export type Lane = "queue" | "work" | "me" | "others" | "done";
+/** Cột trên bảng, theo ảnh tham chiếu: Queue (chưa chạy) rồi Waiting, Running, Review, Done, Archived. */
+export type Lane = "queue" | "waiting" | "running" | "review" | "done" | "archived";
 
 export const runState = z.enum(RUN_STATES);
 
