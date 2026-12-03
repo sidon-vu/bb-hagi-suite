@@ -189,7 +189,7 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
             </button>
           ))}
           {canFlow ? (
-            <button type="button" className="hagi-flow__btn" disabled={busy} onClick={() => { setFlowFor(flowFor === task.id ? null : task.id); if (graphId === "") setGraphId(options.flows[0]!.id); }}>{t("Chạy bằng Flow", "Run with Flow")}</button>
+            <button type="button" className="hagi-flow__btn" disabled={busy} onClick={() => setFlowFor(flowFor === task.id ? null : task.id)}>{t("Chạy bằng Flow", "Run with Flow")}</button>
           ) : null}
           {canIssue ? (
             <button type="button" className="hagi-flow__btn" disabled={busy || !repoOk} title={repoOk ? undefined : t("Điền owner/repo ở trên cùng", "Fill owner/repo at the top")} onClick={() => void createIssue(task.id)}>{t("Tạo issue GitHub", "Create GitHub issue")}</button>
@@ -207,6 +207,7 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
         {canFlow && flowFor === task.id ? (
           <div className="hagi-backlog__actions">
             <select aria-label="Flow" value={graphId} onChange={(e) => setGraphId(e.target.value)}>
+              <option value="">{t("Chọn flow…", "Choose a flow…")}</option>
               {options.flows.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select>
             <button type="button" className="hagi-flow__btn hagi-flow__btn--primary" disabled={busy || graphId === ""} onClick={() => void startFlow(task.id)}>{t("Chạy", "Run")}</button>
