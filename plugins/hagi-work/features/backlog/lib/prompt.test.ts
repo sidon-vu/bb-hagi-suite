@@ -15,6 +15,14 @@ test("buildPrompt: có tiêu đề, việc ưu tiên, hạn, tag, ghi chú và c
   assert.match(text, /in Vietnamese\.$/);
 });
 
+test("buildPrompt: có runId thì dặn báo qua backlog_report đúng runId, dòng ngôn ngữ vẫn ở cuối", () => {
+  const text = buildPrompt(task, "Vietnamese", 42);
+  assert.match(text, /backlog_report tool and runId 42\./);
+  assert.match(text, /"done" with a short summary/);
+  assert.match(text, /in Vietnamese\.$/);
+  assert.doesNotMatch(buildPrompt(task, "Vietnamese"), /backlog_report/);
+});
+
 test("buildPrompt: Done when có chữ thì dùng đúng chữ đó, không có facts thì bỏ dòng trống thừa", () => {
   const text = buildPrompt({ ...task, priority: null, due: null, tags: [], notes: null, doneWhen: " Hóa đơn đã gửi " }, "English");
   assert.equal(text.split("\n")[0], "Backlog task #7: Gửi hóa đơn");

@@ -35,6 +35,22 @@ export const run = z.object({
 });
 export type Run = z.infer<typeof run>;
 
+export const taskStatus = z.enum(TASK_STATUSES);
+export const task = z.object({
+  id: z.number(),
+  title: z.string(),
+  doneWhen: z.string().nullable(),
+  notes: z.string().nullable(),
+  priority: z.enum(["high", "medium", "low"]).nullable(),
+  tags: z.array(z.string()),
+  due: z.string().nullable(),
+  status: taskStatus,
+  repo: z.string().nullable(),
+  issueNumber: z.number().nullable(),
+  issueUrl: z.string().nullable(),
+});
+export type Task = z.infer<typeof task>;
+
 /** Task như agent cần thấy khi nhận việc. Nguồn task (Việc, file, HTTP) sẽ đổ vào đây ở giai đoạn sau. */
 export interface BacklogTask {
   id: number;

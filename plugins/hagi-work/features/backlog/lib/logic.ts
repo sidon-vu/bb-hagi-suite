@@ -1,9 +1,11 @@
 // Logic thuần của Backlog, không I/O: cột trên bảng và quy tắc chọn model cho task.
 import type { BacklogTask, Lane, RunState, TaskStatus } from "../contract";
 
-/** Cột của một task: trạng thái run (nếu có) trước, rồi tới trạng thái task. */
+/** Cột của một task. Run (agent báo) chỉ có tiếng nói khi task đang `doing`; người dùng đặt todo/waiting/done thì người dùng thắng. */
 export function laneOf(status: TaskStatus, runState: RunState | null): Lane {
   if (status === "done") return "done";
+  if (status === "todo") return "queue";
+  if (status === "waiting") return "others";
   switch (runState) {
     case "needs_you":
     case "check":
@@ -18,9 +20,7 @@ export function laneOf(status: TaskStatus, runState: RunState | null): Lane {
     default:
       break;
   }
-  if (status === "doing") return "work";
-  if (status === "waiting") return "others";
-  return "queue";
+  return "work";
 }
 
 export interface ModelRule {

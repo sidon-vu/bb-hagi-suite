@@ -1,7 +1,7 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { registerFlows } from "./features/flows/server";
 import { registerBacklog } from "./features/backlog/server";
-import { registerTasks, tasksSettings } from "./features/tasks/server";
+import { githubSettings } from "./features/backlog/settings";
 import { languageSetting, pick, toLang, type Lang } from "./i18n";
 
 export default async function plugin(bb: BbPluginApi) {
@@ -26,15 +26,14 @@ export default async function plugin(bb: BbPluginApi) {
       type: "boolean",
       label: pick(l, { vi: "Backlog (agent nhận việc)", en: "Backlog (agents take tasks)" }),
       description: pick(l, {
-        vi: "Bảng backlog: agent nhận từng task, ghi run và model đã chọn. Giai đoạn 1 chỉ có dữ liệu và RPC, chưa có giao diện. Bật/tắt xong chạy `bb plugin reload hagi-work`.",
-        en: "Backlog board: agents take each task and the run and model are recorded. Stage 1 has data and RPC only, no UI yet. Run `bb plugin reload hagi-work` after switching.",
+        vi: "Backlog: bảng 5 cột ở thanh trái (thêm/sửa/xoá task, kéo issue GitHub mở). Agent nhận task bằng tool backlog_next, báo kết quả bằng backlog_report; ghi run và model đã chọn. Bật/tắt xong chạy `bb plugin reload hagi-work`.",
+        en: "Backlog: a 5-column board in the sidebar (add/edit/delete tasks, pull open GitHub issues). Agents take tasks with the backlog_next tool and report with backlog_report; runs and chosen models are recorded. Run `bb plugin reload hagi-work` after switching.",
       }),
       default: false,
     },
-    ...tasksSettings(l),
+    ...githubSettings(l),
   });
   // Đăng ký lúc nạp: tắt thì không có tool/lệnh/dịch vụ nào chạy. shortcut: đổi công tắc cần reload, đủ cho 1 người dùng.
   if ((await settings.get()).flows === true) registerFlows(bb, () => lang);
-  if ((await settings.get()).tasks === true) registerTasks(bb, () => lang, () => settings.get());
-  if ((await settings.get()).backlog === true) registerBacklog(bb);
+  if ((await settings.get()).backlog === true) registerBacklog(bb, () => lang, () => settings.get());
 }

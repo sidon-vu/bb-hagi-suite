@@ -1,0 +1,13 @@
+/* Bảng Backlog: 5 cột, cuộn ngang khi hẹp. Dùng lại class hagi-flow__btn / hagi-flow__muted / hagi-flow__error của Flow. */
+.hagi-backlog { display: flex; flex-direction: column; gap: 10px; padding: 12px; min-width: 0; }
+.hagi-backlog__head, .hagi-backlog__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hagi-backlog__form { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border, #8884); border-radius: 8px; padding: 10px; max-width: 560px; }
+.hagi-backlog__form textarea { resize: vertical; }
+.hagi-backlog__board { display: flex; gap: 10px; overflow-x: auto; align-items: flex-start; padding-bottom: 6px; }
+.hagi-backlog__col { flex: 1 0 190px; min-width: 190px; display: flex; flex-direction: column; gap: 8px; background: var(--card, transparent); border: 1px solid var(--border, #8884); border-radius: 8px; padding: 8px; }
+.hagi-backlog__col h4 { margin: 0; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; }
+.hagi-backlog__card { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border, #8884); border-radius: 6px; padding: 8px; font-size: 13px; }
+.hagi-backlog__title { line-height: 1.35; overflow-wrap: anywhere; }
+.hagi-backlog__detail { font-size: 12px; overflow-wrap: anywhere; }
+.hagi-backlog__actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.hagi-backlog__actions .hagi-flow__btn { font-size: 12px; }

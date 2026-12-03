@@ -1,0 +1,124 @@
+// Bảng task của Backlog: task nhập tay hoặc kéo từ issue GitHub (đang mở).
+// Migration chỉ được thêm ở cuối, không sửa câu cũ (quy tắc của SDK).
+import type { Database } from "better-sqlite3";
+import type { Task, TaskStatus } from "../contract";
+
+export const BACKLOG_TASK_MIGRATIONS = [
+  `CREATE TABLE IF NOT EXISTS backlog_tasks (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     title TEXT NOT NULL,
+     done_when TEXT,
+     notes TEXT,
+     priority TEXT,
+     tags TEXT NOT NULL DEFAULT '[]',
+     due TEXT,
+     status TEXT NOT NULL DEFAULT 'todo',
+     repo TEXT,
+     issue_number INTEGER,
+     issue_url TEXT,
+     UNIQUE (repo, issue_number)
+   )`,
+];
+
+/** Các cột người dùng sửa được. */
+export type TaskInput = Omit<Task, "id" | "repo" | "issueNumber" | "issueUrl">;
+
+/** Issue GitHub như đọc từ API (chỉ các trường dùng tới). */
+export interface IssueRef {
+  number: number;
+  title: string;
+  body: string;
+  url: string;
+}
+
+interface TaskRow {
+  id: number;
+  title: string;
+  done_when: string | null;
+  notes: string | null;
+  priority: Task["priority"];
+  tags: string;
+  due: string | null;
+  status: TaskStatus;
+  repo: string | null;
+  issue_number: number | null;
+  issue_url: string | null;
+}
+
+const COLUMNS = `id, title, done_when, notes, priority, tags, due, status, repo, issue_number, issue_url`;
+
+const toTask = (r: TaskRow): Task => ({
+  id: r.id,
+  title: r.title,
+  doneWhen: r.done_when,
+  notes: r.notes,
+  priority: r.priority,
+  tags: JSON.parse(r.tags) as string[],
+  due: r.due,
+  status: r.status,
+  repo: r.repo,
+  issueNumber: r.issue_number,
+  issueUrl: r.issue_url,
+});
+
+export function createTaskStore(db: Database) {
+  return {
+    list(): Task[] {
+      return (db.prepare(`SELECT ${COLUMNS} FROM backlog_tasks ORDER BY id`).all() as TaskRow[]).map(toTask);
+    },
+
+    get(id: number): Task | null {
+      const row = db.prepare(`SELECT ${COLUMNS} FROM backlog_tasks WHERE id = ?`).get(id) as TaskRow | undefined;
+      return row === undefined ? null : toTask(row);
+    },
+
+    /** Task todo cũ nhất (theo thứ tự thêm vào). */
+    nextTodo(): Task | null {
+      const row = db.prepare(`SELECT ${COLUMNS} FROM backlog_tasks WHERE status = 'todo' ORDER BY id LIMIT 1`).get() as TaskRow | undefined;
+      return row === undefined ? null : toTask(row);
+    },
+
+    create(input: TaskInput): Task {
+      const info = db
+        .prepare(`INSERT INTO backlog_tasks (title, done_when, notes, priority, tags, due, status) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+        .run(input.title, input.doneWhen, input.notes, input.priority, JSON.stringify(input.tags), input.due, input.status);
+      return this.get(Number(info.lastInsertRowid))!;
+    },
+
+    update(id: number, input: TaskInput): Task | null {
+      db.prepare(`UPDATE backlog_tasks SET title = ?, done_when = ?, notes = ?, priority = ?, tags = ?, due = ?, status = ? WHERE id = ?`).run(
+        input.title,
+        input.doneWhen,
+        input.notes,
+        input.priority,
+        JSON.stringify(input.tags),
+        input.due,
+        input.status,
+        id,
+      );
+      return this.get(id);
+    },
+
+    setStatus(id: number, status: TaskStatus): Task | null {
+      db.prepare(`UPDATE backlog_tasks SET status = ? WHERE id = ?`).run(status, id);
+      return this.get(id);
+    },
+
+    remove(id: number): boolean {
+      return db.prepare(`DELETE FROM backlog_tasks WHERE id = ?`).run(id).changes > 0;
+    },
+
+    /** Thêm issue thành task todo. Trả về false nếu issue này đã có trong bảng (kể cả đã xong). */
+    importIssue(repo: string, issue: IssueRef): boolean {
+      const info = db
+        .prepare(
+          `INSERT INTO backlog_tasks (title, notes, tags, status, repo, issue_number, issue_url)
+           VALUES (?, ?, '[]', 'todo', ?, ?, ?) ON CONFLICT (repo, issue_number) DO NOTHING`,
+        )
+        .run(issue.title, issue.body.trim() || null, repo, issue.number, issue.url);
+      return info.changes > 0;
+    },
+  };
+}
+
+export type TaskStore = ReturnType<typeof createTaskStore>;

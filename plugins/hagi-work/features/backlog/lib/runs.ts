@@ -107,6 +107,11 @@ export function createRunStore(db: Database) {
       return rows.map(toRun);
     },
 
+    /** Xoá mọi run của một task (gọi khi xoá task, để không còn run mồ côi). */
+    removeForTask(taskId: number): number {
+      return Number(db.prepare(`DELETE FROM backlog_runs WHERE task_id = ?`).run(taskId).changes);
+    },
+
     update(id: number, patch: RunPatch, now = Date.now()): Run | null {
       const sets: string[] = ["updated_at = ?"];
       const values: unknown[] = [now];

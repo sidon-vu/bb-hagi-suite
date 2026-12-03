@@ -2,12 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { laneOf, pickModel, wordIn } from "./logic.ts";
 
-test("laneOf: run trước, rồi tới trạng thái task; done luôn là done", () => {
+test("laneOf: run chỉ có tiếng khi task đang doing; todo/waiting/done do người dùng đặt thì thắng", () => {
   assert.equal(laneOf("done", "running"), "done");
-  assert.equal(laneOf("todo", "needs_you"), "me");
+  assert.equal(laneOf("doing", "needs_you"), "me");
+  assert.equal(laneOf("doing", "failed"), "me");
   assert.equal(laneOf("doing", "running"), "work");
-  assert.equal(laneOf("todo", "waiting"), "others");
+  assert.equal(laneOf("doing", "waiting"), "others");
   assert.equal(laneOf("doing", null), "work");
+  // Gỡ task khỏi "Cần bạn" bằng nút: run cũ còn needs_you/failed cũng không kéo nó lại.
+  assert.equal(laneOf("todo", "needs_you"), "queue");
+  assert.equal(laneOf("todo", "failed"), "queue");
+  assert.equal(laneOf("waiting", "needs_you"), "others");
   assert.equal(laneOf("waiting", null), "others");
   assert.equal(laneOf("todo", null), "queue");
 });
