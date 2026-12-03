@@ -19,13 +19,13 @@ const LANE_LABEL: Record<Lane, [string, string]> = {
 };
 const STATUS_LABEL: Record<TaskStatus, [string, string]> = {
   todo: ["Về Queue", "Back to Queue"],
-  doing: ["Đang làm", "In progress"],
+  doing: ["Bắt đầu", "Start"],
   waiting: ["Chờ người khác", "Waiting on others"],
   done: ["Xong", "Done"],
 };
 /** Nút đổi trạng thái theo cột (todo ở cột Done là "Mở lại"). */
 const MOVES: Record<Lane, TaskStatus[]> = {
-  queue: ["waiting", "done"],
+  queue: ["doing", "waiting", "done"],
   work: ["todo", "waiting"],
   me: ["done", "todo"],
   others: ["todo", "done"],
@@ -149,6 +149,7 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
         <div className="hagi-flow__muted">
           {[task.priority, model, task.due, run?.threadId && lane !== "queue" && lane !== "done" ? run.threadId : null].filter(Boolean).join(" · ")}
         </div>
+        {task.sourceThreadId ? <div className="hagi-flow__muted">{t("Phân tích ở thread", "Analysed in thread")} {task.sourceThreadId}</div> : null}
         {task.tags.length ? <div className="hagi-flow__muted">{task.tags.map((x) => `#${x}`).join(" ")}</div> : null}
         {detail ? <div className="hagi-backlog__detail">{detail}</div> : null}
         <div className="hagi-backlog__actions">

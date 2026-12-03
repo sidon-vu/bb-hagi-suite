@@ -48,6 +48,7 @@ export const task = z.object({
   repo: z.string().nullable(),
   issueNumber: z.number().nullable(),
   issueUrl: z.string().nullable(),
+  sourceThreadId: z.string().nullable(),
 });
 export type Task = z.infer<typeof task>;
 

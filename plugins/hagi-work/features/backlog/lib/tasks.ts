@@ -18,10 +18,12 @@ export const BACKLOG_TASK_MIGRATIONS = [
      issue_url TEXT,
      UNIQUE (repo, issue_number)
    )`,
+  // Thread đã phân tích ra task này (agent gọi backlog_add từ đó).
+  `ALTER TABLE backlog_tasks ADD COLUMN source_thread_id TEXT`,
 ];
 
 /** Các cột người dùng sửa được. */
-export type TaskInput = Omit<Task, "id" | "repo" | "issueNumber" | "issueUrl">;
+export type TaskInput = Omit<Task, "id" | "repo" | "issueNumber" | "issueUrl" | "sourceThreadId">;
 
 /** Issue GitHub như đọc từ API (chỉ các trường dùng tới). */
 export interface IssueRef {
@@ -43,9 +45,10 @@ interface TaskRow {
   repo: string | null;
   issue_number: number | null;
   issue_url: string | null;
+  source_thread_id: string | null;
 }
 
-const COLUMNS = `id, title, done_when, notes, priority, tags, due, status, repo, issue_number, issue_url`;
+const COLUMNS = `id, title, done_when, notes, priority, tags, due, status, repo, issue_number, issue_url, source_thread_id`;
 
 const toTask = (r: TaskRow): Task => ({
   id: r.id,
@@ -59,6 +62,7 @@ const toTask = (r: TaskRow): Task => ({
   repo: r.repo,
   issueNumber: r.issue_number,
   issueUrl: r.issue_url,
+  sourceThreadId: r.source_thread_id,
 });
 
 export function createTaskStore(db: Database) {
@@ -78,10 +82,10 @@ export function createTaskStore(db: Database) {
       return row === undefined ? null : toTask(row);
     },
 
-    create(input: TaskInput): Task {
+    create(input: TaskInput, sourceThreadId: string | null = null): Task {
       const info = db
-        .prepare(`INSERT INTO backlog_tasks (title, done_when, notes, priority, tags, due, status) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-        .run(input.title, input.doneWhen, input.notes, input.priority, JSON.stringify(input.tags), input.due, input.status);
+        .prepare(`INSERT INTO backlog_tasks (title, done_when, notes, priority, tags, due, status, source_thread_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(input.title, input.doneWhen, input.notes, input.priority, JSON.stringify(input.tags), input.due, input.status, sourceThreadId);
       return this.get(Number(info.lastInsertRowid))!;
     },
 

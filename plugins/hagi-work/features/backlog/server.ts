@@ -64,6 +64,25 @@ export function registerBacklog(bb: BbPluginApi, lang: () => Lang, config: () =>
   const languageName = () => (lang() === "vi" ? "Vietnamese" : "English");
 
   bb.agents.registerTool({
+    name: "backlog_add",
+    description:
+      "Add a task to the Backlog Queue. Call it only after the user has confirmed the analysis (for example says to lock it in, or 'chốt'); never add a task on your own. The task remembers this thread as its source. Give a short title and a 'Done when' the user agreed on. The task stays in Queue until the user starts it.",
+    parameters: z.object({
+      title: z.string().min(1).max(200),
+      doneWhen: z.string().max(2000).optional(),
+      notes: z.string().max(8000).optional(),
+    }),
+    execute: async ({ title, doneWhen, notes }, ctx) => {
+      const task = tasks.create(
+        { title: title.trim(), doneWhen: doneWhen?.trim() || null, notes: notes?.trim() || null, priority: null, due: null, tags: [], status: "todo" },
+        ctx.threadId ?? null,
+      );
+      publish();
+      return `Added task #${task.id} to the Backlog Queue.`;
+    },
+  });
+
+  bb.agents.registerTool({
     name: "backlog_next",
     description:
       "Take the next todo task from the Backlog. Returns the task with its Done when and notes, a run id, and the recommended model. Report progress with backlog_report using that run id. Returns a short message when no todo task is waiting.",

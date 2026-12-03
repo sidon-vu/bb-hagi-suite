@@ -22,6 +22,14 @@ test("create + get + list: tags lưu dạng JSON và đọc lại đúng", () =>
   assert.equal(store.list().length, 1);
 });
 
+test("create: nhớ thread nguồn; mặc định null; update không ghi đè", () => {
+  const store = openStore();
+  assert.equal(store.create(input).sourceThreadId, null);
+  const made = store.create(input, "thr_abc");
+  assert.equal(made.sourceThreadId, "thr_abc");
+  assert.equal(store.update(made.id, { ...input, title: "Đổi" })?.sourceThreadId, "thr_abc");
+});
+
 test("nextTodo: lấy task todo cũ nhất, bỏ qua task đang làm hoặc đã xong", () => {
   const store = openStore();
   const first = store.create({ ...input, title: "A" });
