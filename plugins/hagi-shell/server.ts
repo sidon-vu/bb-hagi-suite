@@ -28,10 +28,10 @@ export default async function plugin(bb: BbPluginApi) {
     },
     environmentCardEnabled: {
       type: "boolean",
-      label: p({ vi: "Thẻ Environment: tasks, terminal, usage", en: "Environment card: tasks, terminals, usage" }),
+      label: p({ vi: "Thẻ Environment: harness·model, tasks, terminal, notepad", en: "Environment card: harness·model, tasks, terminals, notepad" }),
       description: p({
-        vi: "Thêm vào thẻ nổi góc phải thread: background tasks, terminal đang mở, usage Claude Code. Git, PR, máy, thư mục BB đã có sẵn. Tắt = không hiện.",
-        en: "Adds to the thread's upper-right card: background tasks, open terminals, Claude Code usage. Git, PR, machine, folder are already in BB's card. Off = hidden.",
+        vi: "Thêm vào thẻ nổi góc phải thread: harness · model (bấm xem usage tài khoản), background tasks, terminal đang mở, notepad. Git, PR, máy, thư mục BB đã có sẵn. Tắt = không hiện.",
+        en: "Adds to the thread's upper-right card: harness · model (click for account usage), background tasks, open terminals, notepad. Git, PR, machine, folder are already in BB's card. Off = hidden.",
       }),
       default: false,
     },

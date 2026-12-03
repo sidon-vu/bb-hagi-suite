@@ -1,7 +1,10 @@
 import {
   experimental_InfoSection as InfoSection,
+  experimental_ProviderIcon as ProviderIcon,
   experimental_ThreadContextCardRow as CardRow,
+  experimental_useProviders,
   experimental_useRpcQuery,
+  experimental_useThread,
   useSdk,
   useSettings,
   type ExperimentalThreadContextCardProps,
@@ -18,9 +21,12 @@ const POLL_MS = 5000;
 const t = {
   tasks: { vi: "Background tasks", en: "Background tasks" } as Text,
   terminals: { vi: "Terminal đang mở", en: "Open terminals" } as Text,
-  usage: { vi: "Usage Claude Code", en: "Claude Code usage" } as Text,
+  harness: { vi: "Harness · Model", en: "Harness · Model" } as Text,
+  notepad: { vi: "Notepad", en: "Notepad" } as Text,
+  notepadHint: { vi: "Ghi chú riêng cho thread này (lưu trong trình duyệt)", en: "Notes for this thread (saved in this browser)" } as Text,
   stop: { vi: "Dừng", en: "Stop" } as Text,
   noUsage: { vi: "Chưa đọc được usage", en: "Usage unavailable" } as Text,
+  noUsageApi: { vi: "Harness này chưa có API usage", en: "This harness has no usage API" } as Text,
   resets: { vi: "Reset", en: "Resets" } as Text,
 };
 
@@ -97,7 +103,7 @@ export function TerminalsSection({ threadId }: ExperimentalThreadContextCardProp
   );
 }
 
-// Phần của hợp đồng RPC `provider-claude-code` (xem bb plugin rpc inspect provider-claude-code).
+// Phần chung của hợp đồng `provider-usage.v1` (xem bb plugin rpc inspect provider-claude-code).
 // Hợp đồng viết tay (không dùng defineRpcContract: bản cài từ git không có SDK để build phía app).
 const usageContract = {
   "provider-usage.v1.listResources": {
@@ -119,40 +125,91 @@ const usageContract = {
   },
 };
 
-// shortcut: chỉ lấy tài khoản đầu tiên của provider; nhiều tài khoản thì cần chọn/hiện từng cái.
-export function UsageSection(_props: ExperimentalThreadContextCardProps) {
-  const { on, lang } = useEnabled();
+// Tài khoản/usage của harness. Chỉ gọi khi mở rộng dòng, và chỉ với harness có `maintenance.usage`.
+// shortcut: chỉ lấy tài khoản đầu tiên của harness; nhiều tài khoản thì cần chọn/hiện từng cái.
+function UsageRows({ pluginId, lang }: { pluginId: string; lang: "vi" | "en" }) {
   const list = experimental_useRpcQuery({
-    pluginId: "provider-claude-code",
+    pluginId,
     contract: usageContract,
     method: "provider-usage.v1.listResources",
     input: {},
-    enabled: on,
   });
   const resourceId = list.data?.resources[0]?.id;
   const one = experimental_useRpcQuery({
-    pluginId: "provider-claude-code",
+    pluginId,
     contract: usageContract,
     method: "provider-usage.v1.getResource",
     input: { resourceId: resourceId ?? "", refresh: false },
-    enabled: on && resourceId !== undefined,
+    enabled: resourceId !== undefined,
   });
   const usage = one.data?.usage;
-  if (!on || !usage) return null;
+  if (!usage) return <CardRow label={pick(lang, t.noUsage)} />;
+  if (usage.status !== "ok" || !usage.windows?.length) {
+    return <CardRow label={pick(lang, t.noUsage)} trailing={usage.status} />;
+  }
   return (
-    <InfoSection label={pick(lang, t.usage)}>
-      {usage.status !== "ok" || !usage.windows?.length ? (
-        <CardRow label={pick(lang, t.noUsage)} trailing={usage.status} />
-      ) : (
-        usage.windows.map((w) => (
-          <CardRow
-            key={w.id}
-            label={w.label}
-            title={w.resetsAt ? `${pick(lang, t.resets)}: ${new Date(w.resetsAt).toLocaleString()}` : undefined}
-            trailing={`${Math.round(w.usedPercent)}%`}
-          />
-        ))
-      )}
+    <>
+      {usage.planLabel ? <CardRow label={usage.planLabel} /> : null}
+      {usage.windows.map((w) => (
+        <CardRow
+          key={w.id}
+          label={w.label}
+          title={w.resetsAt ? `${pick(lang, t.resets)}: ${new Date(w.resetsAt).toLocaleString()}` : undefined}
+          trailing={`${Math.round(w.usedPercent)}%`}
+        />
+      ))}
+    </>
+  );
+}
+
+// Dòng "Harness · Model" của thread; bấm để mở/đóng trạng thái tài khoản của harness đó.
+export function HarnessSection({ threadId }: ExperimentalThreadContextCardProps) {
+  const { on, lang } = useEnabled();
+  const sdk = useSdk();
+  const [open, setOpen] = useState(false);
+  const { providers } = experimental_useProviders();
+  const { thread } = experimental_useThread(threadId);
+  const loadOptions = useCallback(() => sdk.threads.defaultExecutionOptions({ threadId }), [sdk, threadId]);
+  const options = usePolled(on, loadOptions);
+  const info = { model: options?.model, reasoning: options?.reasoningLevel };
+  const provider = providers.find((p) => p.id === thread?.providerId);
+  if (!on || !provider) return null;
+  const hasUsage = provider.maintenance.usage;
+  const model = [info?.model, info?.reasoning].filter(Boolean).join(" · ");
+  return (
+    <InfoSection label={pick(lang, t.harness)}>
+      <CardRow
+        leading={<ProviderIcon providerKind="agent" provider={provider} />}
+        label={`${provider.displayName}${model ? ` · ${model}` : ""}`}
+        trailing={hasUsage ? (open ? "▾" : "▸") : undefined}
+        title={hasUsage ? undefined : pick(lang, t.noUsageApi)}
+        onClick={hasUsage ? () => setOpen((v) => !v) : undefined}
+      />
+      {open && hasUsage ? <UsageRows pluginId={provider.pluginId} lang={lang} /> : null}
+    </InfoSection>
+  );
+}
+
+// Notepad riêng cho từng thread, chỉ người dùng đọc (agent không thấy).
+// shortcut: lưu trong localStorage của trình duyệt (không đồng bộ giữa máy); cần đồng bộ thì chuyển sang RPC phía server.
+export function NotepadSection({ threadId }: ExperimentalThreadContextCardProps) {
+  const { on, lang } = useEnabled();
+  const key = `hagi-shell:notepad:${threadId}`;
+  const [text, setText] = useState(() => localStorage.getItem(key) ?? "");
+  useEffect(() => setText(localStorage.getItem(key) ?? ""), [key]);
+  if (!on) return null;
+  return (
+    <InfoSection label={pick(lang, t.notepad)}>
+      <textarea
+        value={text}
+        rows={4}
+        placeholder={pick(lang, t.notepadHint)}
+        className="w-full resize-y rounded-md border border-border bg-transparent p-2 text-xs"
+        onChange={(e) => {
+          setText(e.target.value);
+          localStorage.setItem(key, e.target.value);
+        }}
+      />
     </InfoSection>
   );
 }
