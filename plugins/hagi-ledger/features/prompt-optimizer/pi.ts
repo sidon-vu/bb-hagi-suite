@@ -1,0 +1,117 @@
+import { join } from "node:path";
+import {
+  createAgentSessionFromServices,
+  createAgentSessionServices,
+  type InlineExtension,
+  ModelRuntime,
+  SessionManager,
+} from "@earendil-works/pi-coding-agent";
+
+// Chữ gửi cho model: tiếng Anh, viết cố định.
+const SYSTEM_PROMPT = [
+  "You rewrite a user's prompt for an AI coding agent.",
+  "Make it clear, specific and well structured. Keep the user's intent and language. Do not answer it.",
+  "Return only the rewritten prompt, with no preface or commentary.",
+].join(" ");
+
+export interface MagpieConfig {
+  url: string;
+  key: string;
+  model: string;
+}
+
+export type PromptErrorCode = "no-url" | "no-key" | "no-model" | "empty";
+
+export class PromptError extends Error {
+  readonly code: PromptErrorCode;
+  constructor(code: PromptErrorCode) {
+    super(code);
+    this.code = code;
+  }
+}
+
+// Chạy một lượt Pi SDK để viết lại prompt. Mọi file cấu hình nằm trong `dir` (của plugin),
+// không đọc ~/.pi/agent của máy, nên Pi của máy không ảnh hưởng.
+export async function optimizePrompt(dir: string, cfg: MagpieConfig, prompt: string, signal: AbortSignal): Promise<string> {
+  const root = cfg.url.trim().replace(/\/+$/, "");
+  if (!root) throw new PromptError("no-url");
+  if (!cfg.key) throw new PromptError("no-key");
+  if (!cfg.model.trim()) throw new PromptError("no-model");
+
+  // Provider magpie tự nhận model từ GET /v1/models, giống cách pi-magpie làm trong Pi của máy.
+  const magpie: InlineExtension = (pi) => {
+    pi.registerProvider("magpie", {
+      name: "Magpie",
+      baseUrl: `${root}/v1`,
+      api: "openai-completions",
+      authHeader: true,
+      refreshModels: async () => {
+        const res = await fetch(`${root}/v1/models`, {
+          headers: { Authorization: `Bearer ${cfg.key}` },
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+        });
+        if (!res.ok) throw new Error(`Magpie /v1/models: HTTP ${res.status}`);
+        const body = (await res.json()) as { data?: { id: string }[] };
+        // shortcut: context và max tokens cố định, cost bằng 0; lấy từ Magpie khi có số liệu thật.
+        return (body.data ?? []).map((m) => ({
+          id: m.id,
+          name: m.id,
+          input: ["text"],
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+          reasoning: false,
+          contextWindow: 128_000,
+          maxTokens: 8_192,
+        }));
+      },
+    });
+  };
+
+  // modelsPath: null → không ghi models.json hay models-store.json, catalog chỉ nằm trong bộ nhớ.
+  const modelRuntime = await ModelRuntime.create({ authPath: join(dir, "auth.json"), modelsPath: null });
+  const services = await createAgentSessionServices({
+    cwd: dir,
+    agentDir: dir,
+    modelRuntime,
+    resourceLoaderOptions: {
+      extensionFactories: [magpie],
+      systemPrompt: SYSTEM_PROMPT,
+      noSkills: true,
+      noPromptTemplates: true,
+      noThemes: true,
+      noContextFiles: true,
+    },
+  });
+
+  await services.modelRuntime.setRuntimeApiKey("magpie", cfg.key);
+  await services.modelRuntime.refresh({ allowNetwork: true, providers: ["magpie"], force: true, signal });
+  const model = services.modelRuntime.getModel("magpie", cfg.model.trim());
+  if (!model) throw new PromptError("no-model");
+
+  const { session } = await createAgentSessionFromServices({
+    services,
+    sessionManager: SessionManager.inMemory(),
+    model,
+    thinkingLevel: "off",
+    noTools: "all",
+  });
+
+  let text = "";
+  const unsubscribe = session.subscribe((event) => {
+    if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
+      text += event.assistantMessageEvent.delta;
+    }
+  });
+  const onAbort = () => void session.abort();
+  signal.addEventListener("abort", onAbort);
+  try {
+    await session.prompt(`Rewrite this prompt:\n\n${prompt}`);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+    unsubscribe();
+    session.dispose();
+  }
+
+  const out = text.trim();
+  if (!out) throw new PromptError("empty");
+  return out;
+}
