@@ -1,5 +1,6 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { registerFlows } from "./features/flows/server";
+import { registerBacklog } from "./features/backlog/server";
 import { registerTasks, tasksSettings } from "./features/tasks/server";
 import { languageSetting, pick, toLang, type Lang } from "./i18n";
 
@@ -21,9 +22,19 @@ export default async function plugin(bb: BbPluginApi) {
       }),
       default: false,
     },
+    backlog: {
+      type: "boolean",
+      label: pick(l, { vi: "Backlog (agent nhận việc)", en: "Backlog (agents take tasks)" }),
+      description: pick(l, {
+        vi: "Bảng backlog: agent nhận từng task, ghi run và model đã chọn. Giai đoạn 1 chỉ có dữ liệu và RPC, chưa có giao diện. Bật/tắt xong chạy `bb plugin reload hagi-work`.",
+        en: "Backlog board: agents take each task and the run and model are recorded. Stage 1 has data and RPC only, no UI yet. Run `bb plugin reload hagi-work` after switching.",
+      }),
+      default: false,
+    },
     ...tasksSettings(l),
   });
   // Đăng ký lúc nạp: tắt thì không có tool/lệnh/dịch vụ nào chạy. shortcut: đổi công tắc cần reload, đủ cho 1 người dùng.
   if ((await settings.get()).flows === true) registerFlows(bb, () => lang);
   if ((await settings.get()).tasks === true) registerTasks(bb, () => lang, () => settings.get());
+  if ((await settings.get()).backlog === true) registerBacklog(bb);
 }
