@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { optimizePrompt, PromptError } from "../features/prompt-optimizer/pi.ts";
+import { listMagpieModels, optimizePrompt, PromptError } from "../features/prompt-optimizer/pi.ts";
 
 const KEY = "test-key-not-real";
 const seen: string[] = [];
@@ -59,7 +59,14 @@ try {
     (e: unknown) => e instanceof PromptError && e.code === "no-url",
   );
 
-  console.log("PASS pi-smoke: 3 checks");
+  // 4. Danh sách model: đúng khoá → lấy được id; sai khoá → lỗi HTTP 401.
+  assert.deepEqual(await listMagpieModels({ url: cfg.url, key: KEY }, new AbortController().signal), ["fake-model"]);
+  await assert.rejects(
+    listMagpieModels({ url: cfg.url, key: "wrong" }, new AbortController().signal),
+    /HTTP 401/,
+  );
+
+  console.log("PASS pi-smoke: 5 checks");
 } finally {
   server.close();
 }

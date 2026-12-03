@@ -30,6 +30,20 @@ export class PromptError extends Error {
   }
 }
 
+// Lấy danh sách id model từ GET /v1/models của Magpie. Dùng cho cả nút chọn model và Pi.
+export async function listMagpieModels(cfg: { url: string; key: string }, signal: AbortSignal): Promise<string[]> {
+  const root = cfg.url.trim().replace(/\/+$/, "");
+  if (!root) throw new PromptError("no-url");
+  if (!cfg.key) throw new PromptError("no-key");
+  const res = await fetch(`${root}/v1/models`, {
+    headers: { Authorization: `Bearer ${cfg.key}` },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  });
+  if (!res.ok) throw new Error(`Magpie /v1/models: HTTP ${res.status}`);
+  const body = (await res.json()) as { data?: { id: string }[] };
+  return (body.data ?? []).map((m) => m.id);
+}
+
 // Chạy một lượt Pi SDK để viết lại prompt. Mọi file cấu hình nằm trong `dir` (của plugin),
 // không đọc ~/.pi/agent của máy, nên Pi của máy không ảnh hưởng.
 export async function optimizePrompt(dir: string, cfg: MagpieConfig, prompt: string, signal: AbortSignal): Promise<string> {
@@ -45,24 +59,17 @@ export async function optimizePrompt(dir: string, cfg: MagpieConfig, prompt: str
       baseUrl: `${root}/v1`,
       api: "openai-completions",
       authHeader: true,
-      refreshModels: async () => {
-        const res = await fetch(`${root}/v1/models`, {
-          headers: { Authorization: `Bearer ${cfg.key}` },
-          signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-        });
-        if (!res.ok) throw new Error(`Magpie /v1/models: HTTP ${res.status}`);
-        const body = (await res.json()) as { data?: { id: string }[] };
+      refreshModels: async () =>
         // shortcut: context và max tokens cố định, cost bằng 0; lấy từ Magpie khi có số liệu thật.
-        return (body.data ?? []).map((m) => ({
-          id: m.id,
-          name: m.id,
+        (await listMagpieModels(cfg, signal)).map((id) => ({
+          id,
+          name: id,
           input: ["text"],
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
           reasoning: false,
           contextWindow: 128_000,
           maxTokens: 8_192,
-        }));
-      },
+        })),
     });
   };
 

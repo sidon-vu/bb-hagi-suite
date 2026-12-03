@@ -1,7 +1,7 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { languageSetting, pick, toLang } from "./i18n";
 import { rpcContract } from "./features/prompt-optimizer/contract";
-import { optimizePrompt, PromptError } from "./features/prompt-optimizer/pi";
+import { listMagpieModels, optimizePrompt, PromptError } from "./features/prompt-optimizer/pi";
 
 export default async function plugin(bb: BbPluginApi) {
   bb.log.info("loaded");
@@ -59,24 +59,49 @@ export default async function plugin(bb: BbPluginApi) {
       en: "Prompt optimizer model is not set, or Magpie does not list it.",
     }),
     empty: pick(lang, { vi: "Pi không trả về prompt nào.", en: "Pi returned no prompt." }),
+    "list-failed": pick(lang, {
+      vi: "Không lấy được danh sách model từ Magpie. Kiểm tra địa chỉ và khoá.",
+      en: "Could not load the model list from Magpie. Check the address and key.",
+    }),
   };
+
+  // Lỗi đã biết thì báo đúng chữ; lỗi lạ thì ghi log (không có khoá) rồi báo chung.
+  const fail = (error: unknown): never => {
+    if (error instanceof PromptError) throw new Error(messages[error.code]);
+    bb.log.warn(`magpie: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(messages["list-failed"]);
+  };
+  const cfgOf = (v: { magpieUrl?: string; magpieKey?: string; optimizerModel?: string }) => ({
+    url: v.magpieUrl ?? "",
+    key: v.magpieKey ?? "",
+    model: v.optimizerModel ?? "",
+  });
 
   bb.rpc.register(rpcContract, {
     ledger_optimize_prompt: async ({ prompt }, ctx) => {
       const v = await optimizer.get();
       if (!v.promptOptimizer) throw new Error(messages.off);
       try {
-        const text = await optimizePrompt(
-          bb.storage.experimental_directory(),
-          { url: v.magpieUrl ?? "", key: v.magpieKey ?? "", model: v.optimizerModel ?? "" },
-          prompt,
-          ctx.experimental_signal,
-        );
+        const text = await optimizePrompt(bb.storage.experimental_directory(), cfgOf(v), prompt, ctx.experimental_signal);
         return { text };
       } catch (error) {
         if (error instanceof PromptError) throw new Error(messages[error.code]);
         throw error;
       }
+    },
+    ledger_list_models: async (_input, ctx) => {
+      const v = await optimizer.get();
+      if (!v.promptOptimizer) throw new Error(messages.off);
+      try {
+        return { models: await listMagpieModels(cfgOf(v), ctx.experimental_signal) };
+      } catch (error) {
+        return fail(error);
+      }
+    },
+    // Ghi model đã chọn vào cài đặt. Chọn từ danh sách Magpie, nên không kiểm tra lại ở đây.
+    ledger_set_optimizer_model: async ({ model }) => {
+      await optimizer.experimental_set({ optimizerModel: model });
+      return { model };
     },
   });
 }
