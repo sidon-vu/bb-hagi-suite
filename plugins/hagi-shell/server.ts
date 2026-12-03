@@ -17,6 +17,24 @@ export default async function plugin(bb: BbPluginApi) {
     experimental_schema: z.number().int().min(0).max(max),
   });
   bb.settings.define({
+    threadTabsEnabled: {
+      type: "boolean",
+      label: p({ vi: "Dải tab thread trên cùng", en: "Thread tab strip" }),
+      description: p({
+        vi: "Tab các thread cùng dự án ngay dưới header. Tắt = không hiện.",
+        en: "Tabs for the project's threads right under the header. Off = hidden.",
+      }),
+      default: false,
+    },
+    environmentCardEnabled: {
+      type: "boolean",
+      label: p({ vi: "Thẻ Environment: tasks, terminal, usage", en: "Environment card: tasks, terminals, usage" }),
+      description: p({
+        vi: "Thêm vào thẻ nổi góc phải thread: background tasks, terminal đang mở, usage Claude Code. Git, PR, máy, thư mục BB đã có sẵn. Tắt = không hiện.",
+        en: "Adds to the thread's upper-right card: background tasks, open terminals, Claude Code usage. Git, PR, machine, folder are already in BB's card. Off = hidden.",
+      }),
+      default: false,
+    },
     preset: {
       type: "select",
       label: p({ vi: "Preset giao diện", en: "Layout preset" }),

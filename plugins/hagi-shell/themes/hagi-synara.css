@@ -1,0 +1,33 @@
+/* Hagi Synara: nền gần đen trung tính, nhấn trắng, bo góc lớn, giống ảnh mẫu Synara của người dùng.
+   Màu ước lượng bằng mắt từ ảnh, không chép code của Synara. Font giữ mặc định của BB. */
+:root,
+.light {
+  --radius: 0.75rem;
+  --canvas: #f6f6f5;
+  --ink: #1b1b1b;
+  --primary: #1b1b1b;
+  --primary-foreground: #ffffff;
+  --muted-foreground: color-mix(in oklch, var(--ink) 62%, var(--canvas));
+  --sidebar: color-mix(in oklch, var(--ink) 4%, var(--canvas));
+  --border: color-mix(in oklch, var(--ink) 12%, var(--canvas));
+  --border-hairline: color-mix(in oklch, var(--ink) 12%, var(--canvas));
+  --border-seam: color-mix(in oklch, var(--ink) 9%, var(--canvas));
+  --input: color-mix(in oklch, var(--ink) 20%, var(--canvas));
+  --surface-selected: color-mix(in oklch, var(--ink) 8%, var(--canvas));
+  --surface-selected-border: color-mix(in oklch, var(--ink) 14%, var(--canvas));
+}
+.dark {
+  --radius: 0.75rem;
+  --canvas: #111111;
+  --ink: #ececec;
+  --primary: #ffffff;
+  --primary-foreground: #111111;
+  --muted-foreground: color-mix(in oklch, var(--ink) 55%, var(--canvas));
+  --sidebar: #171717;
+  --border: color-mix(in oklch, var(--ink) 11%, var(--canvas));
+  --border-hairline: color-mix(in oklch, var(--ink) 11%, var(--canvas));
+  --border-seam: color-mix(in oklch, var(--ink) 8%, var(--canvas));
+  --input: color-mix(in oklch, var(--ink) 18%, var(--canvas));
+  --surface-selected: color-mix(in oklch, var(--ink) 9%, var(--canvas));
+  --surface-selected-border: color-mix(in oklch, var(--ink) 14%, var(--canvas));
+}
