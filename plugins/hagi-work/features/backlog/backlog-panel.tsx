@@ -43,6 +43,31 @@ const LANE_HINT: Record<Lane, [string, string]> = {
   done: ["Task đã xong.", "Finished tasks."],
 };
 
+/** Tiêu đề + một câu cho cột trống (giống ảnh tham chiếu: icon, tiêu đề đậm, câu mờ). */
+const LANE_EMPTY: Record<Lane, [string, string]> = {
+  queue: ["Queue trống", "Queue is empty"],
+  work: ["Chưa có task đang làm", "Nothing in progress"],
+  me: ["Không có gì cần bạn", "Nothing needs you"],
+  others: ["Không chờ ai", "Not waiting on anyone"],
+  done: ["Chưa có task xong", "Nothing done yet"],
+};
+
+/** Icon cột: nét theo currentColor, màu do CSS (`hagi-backlog__lane-icon--<lane>`) quyết định. */
+function LaneIcon({ lane, size = 14 }: { lane: Lane; size?: number }) {
+  const common = { width: size, height: size, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  return (
+    <span className={`hagi-backlog__lane-icon hagi-backlog__lane-icon--${lane}`}>
+      <svg {...common}>
+        {lane === "queue" ? <circle cx="8" cy="8" r="6" strokeDasharray="2.5 2.5" /> : null}
+        {lane === "work" ? <><circle cx="8" cy="8" r="6" /><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none" /></> : null}
+        {lane === "me" ? <circle cx="8" cy="8" r="6" /> : null}
+        {lane === "others" ? <><circle cx="8" cy="8" r="6" /><path d="M8 4.8V8l2 1.4" /></> : null}
+        {lane === "done" ? <><circle cx="8" cy="8" r="6" /><path d="m5.4 8.2 1.8 1.8 3.4-3.6" /></> : null}
+      </svg>
+    </span>
+  );
+}
+
 interface Draft {
   id: number | null;
   title: string;
@@ -85,6 +110,8 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
   const [options, setOptions] = useState<{ flows: { id: string; name: string }[]; issuesEnabled: boolean }>({ flows: [], issuesEnabled: false });
   const [flowFor, setFlowFor] = useState<number | null>(null);
   const [graphId, setGraphId] = useState("");
+  // Cột đang thu gọn (chỉ còn tiêu đề).
+  const [folded, setFolded] = useState<Lane[]>([]);
 
   const refetch = useCallback(() => {
     if (!on) return;
@@ -253,13 +280,38 @@ export function BacklogPanel(_props: PluginNavPanelProps) {
       {notice ? <p className="hagi-flow__muted">{notice}</p> : null}
       {form}
       <div className="hagi-backlog__board">
-        {LANES.map((lane) => (
-          <section key={lane} className="hagi-backlog__col">
-            <h4>{t(...LANE_LABEL[lane])} <span className="hagi-flow__muted">{byLane[lane].length}</span></h4>
-            {byLane[lane].length === 0 ? <p className="hagi-flow__muted">{t(...LANE_HINT[lane])}</p> : null}
-            {byLane[lane].map((task) => card(task, lane))}
-          </section>
-        ))}
+        {LANES.map((lane) => {
+          const isFolded = folded.includes(lane);
+          return (
+            <section key={lane} className={`hagi-backlog__col${isFolded ? " hagi-backlog__col--folded" : ""}`}>
+              <h4 className="hagi-backlog__lane-head">
+                <LaneIcon lane={lane} />
+                <span className="hagi-backlog__lane-name">{t(...LANE_LABEL[lane])}</span>
+                <span className="hagi-flow__muted">{byLane[lane].length}</span>
+                <button
+                  type="button"
+                  className="hagi-backlog__fold"
+                  aria-expanded={!isFolded}
+                  aria-label={isFolded ? t("Mở cột", "Expand lane") : t("Thu gọn cột", "Collapse lane")}
+                  title={isFolded ? t("Mở cột", "Expand lane") : t("Thu gọn cột", "Collapse lane")}
+                  onClick={() => setFolded((f) => (f.includes(lane) ? f.filter((x) => x !== lane) : [...f, lane]))}
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d={isFolded ? "m6 4 4 4-4 4" : "m4 6 4 4 4-4"} />
+                  </svg>
+                </button>
+              </h4>
+              {isFolded ? null : byLane[lane].length === 0 ? (
+                <div className="hagi-backlog__empty">
+                  <LaneIcon lane={lane} size={28} />
+                  <strong>{t(...LANE_EMPTY[lane])}</strong>
+                  <span className="hagi-flow__muted">{t(...LANE_HINT[lane])}</span>
+                </div>
+              ) : null}
+              {isFolded ? null : byLane[lane].map((task) => card(task, lane))}
+            </section>
+          );
+        })}
       </div>
     </div>
   );

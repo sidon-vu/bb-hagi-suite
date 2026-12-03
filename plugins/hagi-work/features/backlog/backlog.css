@@ -6,9 +6,23 @@
 .hagi-backlog__repo { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; }
 .hagi-backlog__form textarea { resize: vertical; }
 .hagi-backlog__board { display: flex; gap: 10px; overflow-x: auto; align-items: flex-start; padding-bottom: 6px; }
-.hagi-backlog__col { flex: 1 0 190px; min-width: 190px; display: flex; flex-direction: column; gap: 8px; background: var(--card, transparent); border: 1px solid var(--border, #8884); border-radius: 8px; padding: 8px; }
-.hagi-backlog__col h4 { margin: 0; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; }
-.hagi-backlog__card { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border, #8884); border-radius: 6px; padding: 8px; font-size: 13px; }
+/* Ba bậc nền như ảnh tham chiếu: trang < cột < thẻ, tách bằng độ sáng chứ không bằng viền. */
+.hagi-backlog { --hb-lane: color-mix(in srgb, var(--foreground) 4%, var(--background)); --hb-card: color-mix(in srgb, var(--foreground) 8%, var(--background)); }
+.hagi-backlog__col { flex: 1 0 190px; min-width: 190px; display: flex; flex-direction: column; gap: 8px; background: var(--hb-lane); border-radius: 12px; padding: 10px; }
+.hagi-backlog__col--folded { flex: 0 0 auto; min-width: 0; }
+.hagi-backlog__lane-head { margin: 0; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.hagi-backlog__lane-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hagi-backlog__fold { margin-left: auto; display: inline-flex; padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.hagi-backlog__fold:hover { background: var(--hb-card); color: var(--foreground); }
+/* Màu theo trạng thái; token --hagi-tone-* do BB/kit cấp, có màu dự phòng nếu thiếu. */
+.hagi-backlog__lane-icon { display: inline-flex; flex-shrink: 0; color: var(--hagi-hue-gray, #71717a); }
+.hagi-backlog__lane-icon--work { color: var(--hagi-tone-info, #3b82f6); }
+.hagi-backlog__lane-icon--me { color: var(--hagi-tone-warning, #d97706); }
+.hagi-backlog__lane-icon--done { color: var(--hagi-tone-success, #059669); }
+.hagi-backlog__empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 8px; text-align: center; font-size: 13px; }
+.hagi-backlog__empty .hagi-backlog__lane-icon { opacity: 0.8; }
+.hagi-backlog__card { display: flex; flex-direction: column; gap: 6px; background: var(--hb-card); border: 1px solid transparent; border-radius: 8px; padding: 10px; font-size: 13px; }
+.hagi-backlog__card:hover { border-color: var(--border, #8884); }
 .hagi-backlog__title { line-height: 1.35; overflow-wrap: anywhere; }
 .hagi-backlog__detail { font-size: 12px; overflow-wrap: anywhere; }
 .hagi-backlog__actions { display: flex; flex-wrap: wrap; gap: 4px; }
