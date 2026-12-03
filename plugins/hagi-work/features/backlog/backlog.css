@@ -2,7 +2,7 @@
 .hagi-backlog { display: flex; flex-direction: column; gap: 10px; padding: 12px; min-width: 0; }
 .hagi-backlog__head, .hagi-backlog__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* Popup Thêm/Sửa. Dialog nằm ở lớp trên cùng nhưng vẫn kế thừa biến CSS từ .hagi-backlog. */
-.hagi-backlog__dialog { width: min(520px, calc(100vw - 24px)); padding: 16px; border: 1px solid var(--border, #8884); border-radius: 12px; background: var(--card, var(--background)); color: var(--foreground); }
+.hagi-backlog__dialog { position: fixed; inset: 0; margin: auto; max-height: calc(100vh - 24px); overflow: auto; width: min(520px, calc(100vw - 24px)); padding: 16px; border: 1px solid var(--border, #8884); border-radius: 12px; background: var(--card, var(--background)); color: var(--foreground); }
 .hagi-backlog__dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .hagi-backlog__form { display: flex; flex-direction: column; gap: 10px; }
 .hagi-backlog__dhead { display: flex; align-items: center; }
