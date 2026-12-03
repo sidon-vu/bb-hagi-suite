@@ -2,6 +2,7 @@ import {
   experimental_InfoSection as InfoSection,
   experimental_ProviderIcon as ProviderIcon,
   experimental_ThreadContextCardRow as CardRow,
+  experimental_useEnvironment,
   experimental_useProviders,
   experimental_useRpcQuery,
   experimental_useThread,
@@ -108,7 +109,11 @@ export function TerminalsSection({ threadId }: ExperimentalThreadContextCardProp
 const usageContract = {
   "provider-usage.v1.listResources": {
     input: z.object({}),
-    output: z.object({ resources: z.array(z.object({ id: z.string() })) }),
+    output: z.object({
+      resources: z.array(
+        z.object({ id: z.string(), scope: z.object({ kind: z.string(), hostId: z.string().optional() }).optional() }),
+      ),
+    }),
   },
   "provider-usage.v1.getResource": {
     input: z.object({ resourceId: z.string(), refresh: z.boolean() }),
@@ -126,15 +131,16 @@ const usageContract = {
 };
 
 // Tài khoản/usage của harness. Chỉ gọi khi mở rộng dòng, và chỉ với harness có `maintenance.usage`.
-// shortcut: chỉ lấy tài khoản đầu tiên của harness; nhiều tài khoản thì cần chọn/hiện từng cái.
-function UsageRows({ pluginId, lang }: { pluginId: string; lang: "vi" | "en" }) {
+// Usage được liệt kê theo từng máy: lấy mục của máy chạy thread (hostId), không có thì mục đầu tiên.
+function UsageRows({ pluginId, hostId, lang }: { pluginId: string; hostId: string | undefined; lang: "vi" | "en" }) {
   const list = experimental_useRpcQuery({
     pluginId,
     contract: usageContract,
     method: "provider-usage.v1.listResources",
     input: {},
   });
-  const resourceId = list.data?.resources[0]?.id;
+  const resources = list.data?.resources ?? [];
+  const resourceId = (resources.find((r) => r.scope?.hostId === hostId) ?? resources[0])?.id;
   const one = experimental_useRpcQuery({
     pluginId,
     contract: usageContract,
@@ -163,9 +169,10 @@ function UsageRows({ pluginId, lang }: { pluginId: string; lang: "vi" | "en" }) 
 }
 
 // Dòng "Harness · Model" của thread; bấm để mở/đóng trạng thái tài khoản của harness đó.
-export function HarnessSection({ threadId }: ExperimentalThreadContextCardProps) {
+export function HarnessSection({ threadId, environment }: ExperimentalThreadContextCardProps) {
   const { on, lang } = useEnabled();
   const sdk = useSdk();
+  const hostId = experimental_useEnvironment(environment?.id ?? "").environment?.host?.id;
   const [open, setOpen] = useState(false);
   const { providers } = experimental_useProviders();
   const { thread } = experimental_useThread(threadId);
@@ -175,17 +182,18 @@ export function HarnessSection({ threadId }: ExperimentalThreadContextCardProps)
   const provider = providers.find((p) => p.id === thread?.providerId);
   if (!on || !provider) return null;
   const hasUsage = provider.maintenance.usage;
-  const model = [info?.model, info?.reasoning].filter(Boolean).join(" · ");
+  // Hàng chật: model ở dòng riêng, mức reasoning nằm bên phải.
   return (
     <InfoSection label={pick(lang, t.harness)}>
       <CardRow
         leading={<ProviderIcon providerKind="agent" provider={provider} />}
-        label={`${provider.displayName}${model ? ` · ${model}` : ""}`}
+        label={provider.displayName}
         trailing={hasUsage ? (open ? "▾" : "▸") : undefined}
         title={hasUsage ? undefined : pick(lang, t.noUsageApi)}
         onClick={hasUsage ? () => setOpen((v) => !v) : undefined}
       />
-      {open && hasUsage ? <UsageRows pluginId={provider.pluginId} lang={lang} /> : null}
+      {info.model ? <CardRow label={info.model} title={info.reasoning ?? undefined} trailing={info.reasoning} /> : null}
+      {open && hasUsage ? <UsageRows pluginId={provider.pluginId} hostId={hostId} lang={lang} /> : null}
     </InfoSection>
   );
 }
