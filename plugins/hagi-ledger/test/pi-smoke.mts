@@ -66,6 +66,12 @@ try {
     /HTTP 401/,
   );
 
+  // 5. Kiểu viết lại: kiểu "fix" gửi đúng chỉ dẫn của kiểu đó, không gửi chỉ dẫn của kiểu mặc định.
+  chatBody = "";
+  await optimizePrompt(dir, cfg, "make a login page", new AbortController().signal, "fix");
+  assert.ok(chatBody.includes("Fix only spelling, grammar and punctuation"), "fix style not sent");
+  assert.ok(!chatBody.includes("Make it clear, specific and well structured"), "default style leaked into fix");
+
   console.log("PASS pi-smoke: 5 checks");
 } finally {
   server.close();

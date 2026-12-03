@@ -6,13 +6,24 @@ import {
   ModelRuntime,
   SessionManager,
 } from "@earendil-works/pi-coding-agent";
+import type { PromptStyle } from "./schema";
 
-// Chữ gửi cho model: tiếng Anh, viết cố định.
-const SYSTEM_PROMPT = [
-  "You rewrite a user's prompt for an AI coding agent.",
-  "Make it clear, specific and well structured. Keep the user's intent and language. Do not answer it.",
-  "Return only the rewritten prompt, with no preface or commentary.",
-].join(" ");
+// Chữ gửi cho model: tiếng Anh, viết cố định. Mỗi kiểu một câu chỉ dẫn riêng.
+const STYLE_PROMPTS: Record<PromptStyle, string> = {
+  clear: "Make it clear, specific and well structured.",
+  short: "Make it as short as possible. Cut filler and repetition, but keep every requirement.",
+  detailed:
+    "Make it detailed. State the goal, the context to check, the steps, and acceptance criteria the agent can check when it is done.",
+  fix: "Fix only spelling, grammar and punctuation. Keep the wording, structure and meaning otherwise unchanged.",
+};
+
+const systemPrompt = (style: PromptStyle) =>
+  [
+    "You rewrite a user's prompt for an AI coding agent.",
+    STYLE_PROMPTS[style],
+    "Keep the user's intent and language. Do not answer it.",
+    "Return only the rewritten prompt, with no preface or commentary.",
+  ].join(" ");
 
 export interface MagpieConfig {
   url: string;
@@ -46,7 +57,13 @@ export async function listMagpieModels(cfg: { url: string; key: string }, signal
 
 // Chạy một lượt Pi SDK để viết lại prompt. Mọi file cấu hình nằm trong `dir` (của plugin),
 // không đọc ~/.pi/agent của máy, nên Pi của máy không ảnh hưởng.
-export async function optimizePrompt(dir: string, cfg: MagpieConfig, prompt: string, signal: AbortSignal): Promise<string> {
+export async function optimizePrompt(
+  dir: string,
+  cfg: MagpieConfig,
+  prompt: string,
+  signal: AbortSignal,
+  style: PromptStyle = "clear",
+): Promise<string> {
   const root = cfg.url.trim().replace(/\/+$/, "");
   if (!root) throw new PromptError("no-url");
   if (!cfg.key) throw new PromptError("no-key");
@@ -81,7 +98,7 @@ export async function optimizePrompt(dir: string, cfg: MagpieConfig, prompt: str
     modelRuntime,
     resourceLoaderOptions: {
       extensionFactories: [magpie],
-      systemPrompt: SYSTEM_PROMPT,
+      systemPrompt: systemPrompt(style),
       noSkills: true,
       noPromptTemplates: true,
       noThemes: true,

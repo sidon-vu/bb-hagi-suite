@@ -4,6 +4,7 @@ Như hg-ledger của paseo-hagi: nhiều tài khoản cho một provider, cô l�
 
 ## Quyết định đã chốt
 
+- 2026-12-03: tối ưu prompt có 4 kiểu: `clear` (rõ ràng, có cấu trúc, mặc định), `short` (ngắn gọn), `detailed` (chi tiết, có tiêu chí kiểm tra), `fix` (chỉ sửa chính tả và ngữ pháp). Chỉ dẫn gửi cho model viết tiếng Anh. Kiểu lưu ở cài đặt `optimizerStyle`; kiểu lạ thì rơi về `clear`. Chưa kiểm: model có giữ đúng kiểu `fix` trên Magpie thật không (đã kiểm bằng Magpie giả trong `test/pi-smoke.mts`, 5 check).
 - 2026-12-03: Pi SDK (`@earendil-works/pi-coding-agent`) đặt ở `hagi-ledger`. Lý do: cùng chỗ với tài khoản và theo dõi token/hạn mức, sau này làm tính năng theo dõi dễ hơn. Plugin này phải luôn bật. Chưa kiểm: BB có ép plugin luôn bật không.
 - 2026-12-03: đã tạo sườn `plugins/hagi-ledger/` (package.json, server.ts, app.tsx, tsconfig.json, README.md, i18n.ts đồng bộ từ kit) và thêm vào `.bb/plugins.json`. Icon `KeyRound`. SDK 0.6.216. `bb plugin build` thành công, `npm audit` 0 lỗ hổng. Chưa thêm tính năng, chưa thêm `@earendil-works/pi-coding-agent`.
 - 2026-12-03: đã cài vào BB từ `git:https://github.com/sidon-vu/bb-hagi-suite@feat/hagi-ledger-sketch` (commit `eaafcea`, `--plugin hagi-ledger`). Trạng thái: running, log `loaded version 0.0.1`. Chưa kiểm giao diện: icon `KeyRound` và slot trong app.
@@ -18,7 +19,7 @@ Trạng thái: `dự kiến` · `đang làm` · `xong` · `bỏ`.
 
 | Tính năng | Khóa công tắc | Trạng thái | Lấy ý từ plugin | Ghi chú |
 |---|---|---|---|---|
-| Tối ưu prompt bằng Pi (prompt-optimizer) | `promptOptimizer` | xong | — | Model chọn ở mục cài đặt từ danh sách Magpie. RPC: `ledger_optimize_prompt`, `ledger_list_models`, `ledger_set_optimizer_model`, `ledger_status` (cho nút đũa phép ở hagi-chat). |
+| Tối ưu prompt bằng Pi (prompt-optimizer) | `promptOptimizer` | xong | — | Model chọn ở mục cài đặt từ danh sách Magpie. Kiểu viết lại ở `optimizerStyle` (4 kiểu). RPC: `ledger_optimize_prompt`, `ledger_list_models`, `ledger_set_optimizer_model`, `ledger_set_optimizer_style`, `ledger_status` (trả `enabled` và `style`, cho nút đũa phép ở hagi-chat). |
 
 ## Plugin tham khảo (153, tạo ngày 2026-12-01 từ `bb plugin search`)
 

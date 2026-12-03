@@ -13,15 +13,18 @@ Trạng thái: `đang làm` (build pass, chưa thử trên BB).
 | Tính năng | Khóa công tắc | Trạng thái | Lấy ý từ plugin | Ghi chú |
 |---|---|---|---|---|
 | Nút đũa phép | `promptOptimizer` (ở hagi-ledger) | đang làm | — | `app.composer.customize` → `actions`; code ở `features/prompt-wand/` |
+| Ô chọn kiểu viết lại | `optimizerStyle` (ở hagi-ledger) | đang làm | — | 4 kiểu cạnh nút; chọn xong gọi `ledger_set_optimizer_style` để nhớ |
 
 Quyết định đã chốt:
 - 2026-12-03: nút chỉ thay chữ trong ô, không gửi. Ghi bằng `replace`, giữ file đính kèm.
+- 2026-12-03: ô chọn kiểu đặt cạnh nút đũa, giữ đủ 4 kiểu (rõ ràng có cấu trúc, ngắn gọn, chi tiết có tiêu chí kiểm tra, chỉ sửa chính tả và ngữ pháp). Đổi kiểu thì lưu vào hagi-ledger; lần mở sau dùng kiểu đã lưu.
+- 2026-12-03: mỗi lần bấm đũa gửi kèm `style` trong `ledger_optimize_prompt`. Không gửi thì hagi-ledger dùng kiểu đã lưu.
 - 2026-12-03: công tắc nằm ở hagi-ledger, hagi-chat không có công tắc riêng. Nút ẩn khi `ledger_status` trả `enabled: false` hoặc chưa cài hagi-ledger.
 - 2026-12-03: ô có @-mention thì nút tắt, vì viết lại sẽ làm mất mention.
 - 2026-12-03: nếu người dùng sửa chữ trong lúc chờ thì không ghi đè, báo lại.
 - Nút chỉ hiện khi composer mở rộng, vì SDK không hiện `actions` ở layout thu gọn.
 
-Chưa kiểm: bật/tắt công tắc có ẩn/hiện nút ngay không (query `ledger_status` có tải lại khi đổi cài đặt không); chạy thật trong BB; `hagi-chat` đang ghim SDK 0.6.157, BB là 0.6.216 (build vẫn pass, bb cảnh báo).
+Đã kiểm (2026-12-03): `bb plugin build` pass cho hagi-chat; `tsc` chỉ còn 2 lỗi SDK có sẵn (`better-sqlite3`, `hono`). Chưa kiểm: nút và ô chọn trên BB thật; chọn kiểu có còn sau khi tải lại trang không; bật/tắt công tắc có ẩn/hiện nút ngay không (query `ledger_status` có tải lại khi đổi cài đặt không). Phải cập nhật hagi-chat và hagi-ledger cùng lúc: `ledger_status` trả thêm `style`, schema kiểm chặt (strict), lệch phiên bản sẽ làm lỗi.
 
 ## Phần cũ: hagi-chat-reading
 

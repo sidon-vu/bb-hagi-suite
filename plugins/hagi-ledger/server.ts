@@ -2,6 +2,7 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { languageSetting, pick, toLang } from "./i18n";
 import { rpcContract } from "./features/prompt-optimizer/contract";
 import { listMagpieModels, optimizePrompt, PromptError } from "./features/prompt-optimizer/pi";
+import { PROMPT_STYLES, type PromptStyle } from "./features/prompt-optimizer/schema";
 
 export default async function plugin(bb: BbPluginApi) {
   bb.log.info("loaded");
@@ -48,7 +49,26 @@ export default async function plugin(bb: BbPluginApi) {
       }),
       default: "",
     },
+    optimizerStyle: {
+      type: "select",
+      label: pick(lang, { vi: "Kiểu tối ưu prompt", en: "Prompt rewrite style" }),
+      description: pick(lang, {
+        vi: "Kiểu viết lại mặc định. Nút đũa phép ở hagi-chat có ô chọn riêng và nhớ lựa chọn cuối.",
+        en: "Default rewrite style. The wand in hagi-chat has its own picker and remembers the last choice.",
+      }),
+      options: [...PROMPT_STYLES],
+      experimental_optionLabels: {
+        clear: pick(lang, { vi: "Rõ ràng, có cấu trúc", en: "Clear, structured" }),
+        short: pick(lang, { vi: "Ngắn gọn", en: "Short" }),
+        detailed: pick(lang, { vi: "Chi tiết, có tiêu chí kiểm tra", en: "Detailed, with acceptance criteria" }),
+        fix: pick(lang, { vi: "Chỉ sửa chính tả và ngữ pháp", en: "Fix spelling and grammar only" }),
+      },
+      default: "clear",
+    },
   });
+
+  // Giá trị lưu có thể lạ (sửa tay): rơi về kiểu mặc định.
+  const styleOf = (s: string | undefined): PromptStyle => (PROMPT_STYLES as readonly string[]).includes(s ?? "") ? (s as PromptStyle) : "clear";
 
   const messages = {
     off: pick(lang, { vi: "Tính năng tối ưu prompt đang tắt.", en: "Prompt optimizer is off." }),
@@ -78,12 +98,21 @@ export default async function plugin(bb: BbPluginApi) {
   });
 
   bb.rpc.register(rpcContract, {
-    ledger_status: async () => ({ enabled: (await optimizer.get()).promptOptimizer }),
-    ledger_optimize_prompt: async ({ prompt }, ctx) => {
+    ledger_status: async () => {
+      const v = await optimizer.get();
+      return { enabled: v.promptOptimizer, style: styleOf(v.optimizerStyle) };
+    },
+    ledger_optimize_prompt: async ({ prompt, style }, ctx) => {
       const v = await optimizer.get();
       if (!v.promptOptimizer) throw new Error(messages.off);
       try {
-        const text = await optimizePrompt(bb.storage.experimental_directory(), cfgOf(v), prompt, ctx.experimental_signal);
+        const text = await optimizePrompt(
+          bb.storage.experimental_directory(),
+          cfgOf(v),
+          prompt,
+          ctx.experimental_signal,
+          style ?? styleOf(v.optimizerStyle),
+        );
         return { text };
       } catch (error) {
         if (error instanceof PromptError) throw new Error(messages[error.code]);
@@ -103,6 +132,11 @@ export default async function plugin(bb: BbPluginApi) {
     ledger_set_optimizer_model: async ({ model }) => {
       await optimizer.experimental_set({ optimizerModel: model });
       return { model };
+    },
+    // Nút đũa phép gọi khi người dùng đổi kiểu trong ô chọn, để lần sau nhớ.
+    ledger_set_optimizer_style: async ({ style }) => {
+      await optimizer.experimental_set({ optimizerStyle: style });
+      return { style };
     },
   });
 }

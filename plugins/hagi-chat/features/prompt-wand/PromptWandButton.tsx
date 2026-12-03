@@ -6,14 +6,22 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { useState } from "react";
 import { pick, toLang, type Text } from "../../i18n";
-import { ledgerMethods, PROMPT_MAX } from "./schema";
+import { ledgerMethods, PROMPT_MAX, PROMPT_STYLES, type PromptStyle } from "./schema";
 
 // Nút đũa phép trong ô nhập: viết lại chữ trong ô bằng hagi-ledger. Không gửi, chỉ thay chữ khi bấm.
 // Chỉ hiện khi công tắc "Tối ưu prompt bằng Pi" của hagi-ledger đang bật.
+// Ô chọn kiểu cạnh nút đũa: đổi thì lưu vào hagi-ledger để lần sau nhớ.
 
 const t = {
   title: { vi: "Tối ưu prompt bằng Pi", en: "Optimize prompt with Pi" } as Text,
   busy: { vi: "Đang viết lại…", en: "Rewriting…" } as Text,
+  styleAria: { vi: "Kiểu viết lại", en: "Rewrite style" } as Text,
+  styles: {
+    clear: { vi: "Rõ ràng, có cấu trúc", en: "Clear, structured" } as Text,
+    short: { vi: "Ngắn gọn", en: "Short" } as Text,
+    detailed: { vi: "Chi tiết, có tiêu chí kiểm tra", en: "Detailed, with acceptance criteria" } as Text,
+    fix: { vi: "Chỉ sửa chính tả và ngữ pháp", en: "Fix spelling and grammar only" } as Text,
+  } satisfies Record<PromptStyle, Text>,
   mentions: {
     vi: "Chưa dùng được với @-mention. Xoá mention trước.",
     en: "Does not work with @-mentions yet. Remove them first.",
@@ -43,6 +51,8 @@ export function PromptWandButton() {
   const composer = useComposer();
   const lang = toLang(useSettings().values?.language);
   const [note, setNote] = useState<string | null>(null);
+  // Kiểu vừa chọn trong ô; null thì dùng kiểu đã lưu ở hagi-ledger.
+  const [picked, setPicked] = useState<PromptStyle | null>(null);
   const status = experimental_useRpcQuery({
     contract: ledgerMethods,
     pluginId: "hagi-ledger",
@@ -54,19 +64,37 @@ export function PromptWandButton() {
     pluginId: "hagi-ledger",
     method: "ledger_optimize_prompt",
   });
+  const saveStyle = experimental_useRpcMutation({
+    contract: ledgerMethods,
+    pluginId: "hagi-ledger",
+    method: "ledger_set_optimizer_style",
+  });
 
   // Tắt, chưa tải xong, hoặc chưa cài hagi-ledger: không hiện gì.
   if (status.data?.enabled !== true) return null;
 
+  const style = picked ?? status.data.style;
   const hasMentions = composer.draft.mentions.length > 0;
-  const disabled = optimize.isPending || composer.text.trim() === "" || hasMentions || composer.text.length > PROMPT_MAX;
+  const busy = optimize.isPending || saveStyle.isPending;
+  const disabled = busy || composer.text.trim() === "" || hasMentions || composer.text.length > PROMPT_MAX;
   const label = pick(lang, optimize.isPending ? t.busy : t.title);
+
+  const choose = async (next: PromptStyle) => {
+    setPicked(next);
+    setNote(null);
+    try {
+      await saveStyle.mutate({ style: next });
+    } catch (error) {
+      setPicked(null);
+      setNote(error instanceof Error && error.message ? error.message : pick(lang, t.fail));
+    }
+  };
 
   const run = async () => {
     const original = composer.text;
     setNote(null);
     try {
-      const { text } = await optimize.mutate({ prompt: original });
+      const { text } = await optimize.mutate({ prompt: original, style });
       let changed = false;
       // Nếu người dùng sửa chữ trong lúc chờ thì giữ nguyên bản của họ, không ghi đè.
       composer.replace((current) => {
@@ -84,6 +112,20 @@ export function PromptWandButton() {
 
   return (
     <span className="inline-flex items-center gap-2">
+      <select
+        value={style}
+        disabled={busy}
+        onChange={(e) => void choose(e.target.value as PromptStyle)}
+        aria-label={pick(lang, t.styleAria)}
+        title={pick(lang, t.styleAria)}
+        className="h-8 max-w-[11rem] truncate rounded-md bg-transparent px-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+      >
+        {PROMPT_STYLES.map((s) => (
+          <option key={s} value={s}>
+            {pick(lang, t.styles[s])}
+          </option>
+        ))}
+      </select>
       <button
         type="button"
         disabled={disabled}
